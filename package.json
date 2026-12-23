@@ -1,0 +1,13 @@
+{
+  "name": "vesto",
+  "version": "0.1.0-phase0",
+  "private": true,
+  "description": "Vesto — Gestionale multi-tenant per atelier e boutique (Vittogroup & SaaS self-service)",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "audit:atelier-xml": "node scripts/verify-atelier-xml.mjs"
+  }
+}

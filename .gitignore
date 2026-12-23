@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+.next/
+out/
+dist/
+build/
+.turbo/
+
+# Tauri / Rust
+**/src-tauri/target/
+**/src-tauri/gen/
+
+# Capacitor / Native mobile
+**/android/.gradle/
+**/android/app/build/
+**/ios/App/Pods/
+**/ios/App/build/
+
+# Local SQLite & diagnostic bundles
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+*.db
+support-bundle-*.zip
+
+# Secrets & Environment (NEVER commit service_role or Ed25519 private keys)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Atelier raw XML dumps & quarantine exports
+data/atelier-raw/
+data/atelier-reports/
+
+# OS
+.DS_Store
+Thumbs.db
