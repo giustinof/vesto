@@ -41,3 +41,6 @@ data/atelier-reports/
 # OS
 .DS_Store
 Thumbs.db
+data/live-environment-manifest.json
+data/.server-ed25519-keypair.json
+data/sqlite-nodes/

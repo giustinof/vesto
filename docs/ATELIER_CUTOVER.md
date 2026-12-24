@@ -93,3 +93,18 @@ Al termine sia del **Dry-Run** sia del **Commit Finale**, la pipeline emette un 
    - Righe nette importate in Vesto.
 3. Quadratura contabile delle quantità totali (`SUM(on_hand_qty)`) per singola sede (`BARICENTRO`, `STORE_01`, `STORE_02`, `STORE_03`) tra `Disponibilita.xml` e `public.inventory_balances` (scarto atteso sulle righe valide: **`0` capi**).
 4. Conteggio foto verificate e caricate su Cloud Storage + job accodati per embedding visivi `pgvector` e archiviazione asincrona verso NAS.
+
+
+---
+
+## 5. Risultati Audit Empirico sui 5 XML Reali Vittogroup (2026-12-24 — 145,5 MB / 255.447 Record)
+
+Eseguito tramite `node scripts/verify-atelier-xml.mjs data/atelier-raw --json data/atelier-reports/vittogroup-xml-audit.json`:
+
+| File XML | Dimensione | Record Totali | Scoperte Empiriche & Anomalie Intercettate |
+|---|---:|---:|---|
+| `Prodotti.xml` | 40,3 MB | **25.470** | `ID_ARTICOLO` 100% univoco (`0` duplicati). `CANCELLATO`: `0` = **25.435**, `1` = **13**, `2` = **22** (nota critica: Atelier usa sia `1` sia `2` per stati non attivi!). `147` sovrapposizioni di `(CODICE_MODELLO, CODICE_VARIANTE)` tra brand/stagioni diversi -> risolte qualificando il modello su `(brand_id, season_id, model_code)`. Solo **2** collisioni reali intra-brand/stagione (`PUROTATTO A26 0602020/030` e `PUROTATTO A26 0281912/900`), isolate automaticamente in quarantena. |
+| `Disponibilita.xml` | 62,4 MB | **107.365** | **4 sedi rilevate (`NE_SIGLA`)**: `BAR` (Magazzino Baricentro: 54.682 righe / **15.134** capi), `VTB` (36.115 righe / **11.450** capi), `DRE` (11.686 righe / **2.926** capi), `POL` (4.882 righe / **1.735** capi) — totale **31.245 capi fisici**. **Scoperta chiave su `MM_ID_TAGLIE_RIGHE`**: contiene solo **221** valori distinti perché in Atelier98 rappresenta l'ID cella della tabella griglia taglie, **NON** l'ID univoco dello SKU! La vera chiave SKU è `(ID_ARTICOLO, MM_TAGLIA)` (**54.682** varianti-taglia univoche, `0` duplicati per sede, `0` orfani, corrispondenza 1:1 con **54.682** `BARCODEEAN` distinti e `0` barcode ambigui). Quarantene rilevate: **40 righe (56 capi)** con `ESI > 0` su prodotti con `CANCELLATO IN (1,2)`; **6** barcode a 13 cifre con check-digit EAN-13 errato; **2.400** barcode fornitore non a 13 cifre (salvati come alias `SUPPLIER_CUSTOM` / `UPCA` / `CODE128`). Prefisso GS1 interno **`240` confermato 100% libero** (Atelier usa già `200`, `201`, `210`, `211`, ecc.). |
+| `Listini.xml` | 23,7 MB | **70.875** | `LI_CODICE = 'SITO'`. `LI_CANCELLATO = 0`: **25.466** righe attive (`0` duplicati attivi, `0` conflitti prezzo, `0` orfani attivi). `LI_CANCELLATO = 1`: **45.409** righe storiche cancellate riferite a vecchi `LI_ID_VARIANTI` non più esportati in `Prodotti.xml` -> scartate in modo pulito. |
+| `Riferimenti.xml` | 4,3 MB | **17.791** | `RF_TABELLA = 'ARTICOLI'`. `RF_RECORD_ID` è **FK 1:N** verso `Prodotti.ID_ARTICOLO` (**6.620** articoli fotografati, `0` orfani). `RF_CANCELLATO = 0`: **13.205** foto attive (`0` coppie articolo+file duplicate), `RF_CANCELLATO = 1`: **4.586** foto rimosse. **1.576** articoli hanno più di una riga marcata `RF_TIPO = 'P0'` -> il cutover normalizza deterministicamente la prima `P0` come `is_primary = true` e le successive in ordine `sort_order`. |
+| `Clienti.xml` | 14,8 MB | **33.946** | `ID` 100% univoco (`0` duplicati). **1** account tecnico di sistema con ID negativo (`ID = -50`, `AtelierOnWeb srl`) filtrato in staging; **33.778** email distinte con sole **5** email condivise tra più anagrafiche familiari/aziendali. |

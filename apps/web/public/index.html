@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VESTO — Gestionale per Atelier e Boutique (Suite Operativa)</title>
+  <link rel="icon" type="image/png" href="/brand/vesto-mark.png" />
+  <link rel="stylesheet" href="/vesto.css" />
+</head>
+<body>
+  <!-- TOPBAR MULTI-APP & SELETTORE CONTESTO RLS -->
+  <header class="suite-bar">
+    <div class="brand-cluster">
+      <div class="brand-mark-box">
+        <img src="/brand/vesto-mark.png" alt="Vesto" />
+      </div>
+      <div>
+        <div class="brand-title">VESTO</div>
+        <div class="brand-sub">Suite Operativa Multi-Tenant</div>
+      </div>
+    </div>
+
+    <nav class="app-tabs" id="appTabs">
+      <button class="app-tab active" data-app="gestione">VESTO GESTIONE (Desktop Tauri)</button>
+      <button class="app-tab" data-app="cassa">VESTO CASSA (POS Non Fiscale + SQLite)</button>
+      <button class="app-tab" data-app="palmare">VESTO PALMARE (Mobile + WS Pairing)</button>
+      <button class="app-tab" data-app="onboarding">ONBOARDING SELF-SERVICE</button>
+    </nav>
+
+    <div class="tenant-context-bar">
+      <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#A8BEEF;">Sessione RLS:</span>
+      <select id="rlsContextSelect" class="select-sharp" style="max-width:320px;"></select>
+    </div>
+  </header>
+
+  <!-- BANNER OPT-IN REMOTE SUPPORT ATTIVO (CON KILL-SWITCH ISTANTANEO) -->
+  <div id="activeSupportBanner" class="support-banner" style="display:none;">
+    <div>
+      <span>ASSISTENZA REMOTA OPT-IN ATTIVA — Scope: <strong id="supScopeLabel"></strong> | Scadenza automatica: <strong id="supExpiresLabel" class="num"></strong></span>
+    </div>
+    <button class="btn btn-navy btn-sm" id="btnKillSupport">TERMINA SESSIONE ORA (KILL-SWITCH)</button>
+  </div>
+
+  <!-- CONTENITORE PRINCIPALE DINAMICO -->
+  <div id="appRoot"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

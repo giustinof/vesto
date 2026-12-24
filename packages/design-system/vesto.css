@@ -1,0 +1,526 @@
+/* ============================================================================
+ * @vesto/design-system — Official High-Contrast Stylesheet
+ * Font: Host Grotesk | Palette: #10183F, #283D9E, #5A99ED, #E11F77
+ * Zero pill badges, zero blur/glow, zero spark icons, zero generic gradients.
+ * ============================================================================ */
+
+@import url('https://fonts.googleapis.com/css2?family=Host+Grotesk:wght@400;500;600;700&display=swap');
+
+:root {
+  --vesto-navy-900: #10183F;
+  --vesto-cobalt-700: #283D9E;
+  --vesto-azure-500: #5A99ED;
+  --vesto-magenta-600: #E11F77;
+
+  --vesto-bg-canvas: #F4F6FA;
+  --vesto-bg-surface: #FFFFFF;
+  --vesto-bg-subtle: #EAEFF7;
+  --vesto-border-subtle: #CFD6E6;
+  --vesto-border-strong: #10183F;
+
+  --vesto-text-primary: #10183F;
+  --vesto-text-secondary: #3E4868;
+  --vesto-text-inverse: #FFFFFF;
+
+  --vesto-ok-fg: #0B5D3B;
+  --vesto-ok-bg: #E6F4ED;
+  --vesto-ok-border: #127E51;
+
+  --vesto-warn-fg: #784900;
+  --vesto-warn-bg: #FFF4E0;
+  --vesto-warn-border: #C47A08;
+
+  --vesto-danger-fg: #990F4B;
+  --vesto-danger-bg: #FCE6F0;
+  --vesto-danger-border: #E11F77;
+}
+
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  font-family: 'Host Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background-color: var(--vesto-bg-canvas);
+  color: var(--vesto-text-primary);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+}
+
+.num, code, .ean {
+  font-variant-numeric: tabular-nums lining-nums;
+}
+
+/* Global Suite Switcher Topbar */
+.suite-bar {
+  background-color: var(--vesto-navy-900);
+  color: var(--vesto-text-inverse);
+  border-bottom: 2px solid var(--vesto-cobalt-700);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 16px;
+  height: 52px;
+  gap: 12px;
+}
+
+.brand-cluster {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brand-mark-box {
+  width: 32px;
+  height: 32px;
+  background-color: #FFFFFF;
+  border-radius: 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 3px;
+}
+
+.brand-mark-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.brand-title {
+  font-weight: 700;
+  font-size: 16px;
+  letter-spacing: 0.08em;
+}
+
+.brand-sub {
+  font-size: 11px;
+  color: var(--vesto-azure-500);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.app-tabs {
+  display: flex;
+  height: 100%;
+  gap: 2px;
+}
+
+.app-tab {
+  background: transparent;
+  color: #D0D9F2;
+  border: none;
+  border-bottom: 3px solid transparent;
+  padding: 0 14px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.app-tab:hover {
+  color: #FFFFFF;
+  background-color: #182359;
+}
+
+.app-tab.active {
+  color: #FFFFFF;
+  background-color: #1A2763;
+  border-bottom-color: var(--vesto-azure-500);
+}
+
+.app-tab.active-pos-return {
+  border-bottom-color: var(--vesto-magenta-600);
+}
+
+.tenant-context-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.select-sharp, .input-sharp {
+  font-family: inherit;
+  font-size: 13px;
+  color: var(--vesto-text-primary);
+  background-color: #FFFFFF;
+  border: 1px solid var(--vesto-border-strong);
+  border-radius: 3px;
+  padding: 6px 10px;
+  outline: none;
+}
+
+.select-sharp:focus, .input-sharp:focus {
+  border-color: var(--vesto-cobalt-700);
+  box-shadow: inset 0 0 0 1px var(--vesto-cobalt-700);
+}
+
+/* Rectangular Technical Status Tags (NO PILLS!) */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 2px;
+  border: 1px solid var(--vesto-border-subtle);
+  border-left-width: 3px;
+  background-color: var(--vesto-bg-subtle);
+  color: var(--vesto-text-primary);
+  white-space: nowrap;
+}
+
+.tag-ok {
+  background-color: var(--vesto-ok-bg);
+  color: var(--vesto-ok-fg);
+  border-color: var(--vesto-ok-border);
+}
+
+.tag-warn {
+  background-color: var(--vesto-warn-bg);
+  color: var(--vesto-warn-fg);
+  border-color: var(--vesto-warn-border);
+}
+
+.tag-danger {
+  background-color: var(--vesto-danger-bg);
+  color: var(--vesto-danger-fg);
+  border-color: var(--vesto-danger-border);
+}
+
+.tag-cobalt {
+  background-color: #E8EDFB;
+  color: var(--vesto-cobalt-700);
+  border-color: var(--vesto-cobalt-700);
+}
+
+/* Opt-In Remote Support Active Banner */
+.support-banner {
+  background-color: var(--vesto-magenta-600);
+  color: #FFFFFF;
+  padding: 8px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+  border-bottom: 2px solid var(--vesto-navy-900);
+}
+
+.clock-tampered-overlay {
+  background-color: var(--vesto-navy-900);
+  color: #FFFFFF;
+  border: 3px solid var(--vesto-magenta-600);
+  padding: 20px;
+  margin-bottom: 16px;
+}
+
+/* Buttons (Solid colors, zero gradients, sharp 3px corners) */
+.btn {
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 3px;
+  border: 1px solid var(--vesto-navy-900);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: #FFFFFF;
+  color: var(--vesto-navy-900);
+}
+
+.btn:hover {
+  background-color: var(--vesto-bg-subtle);
+}
+
+.btn-primary {
+  background-color: var(--vesto-cobalt-700);
+  border-color: var(--vesto-cobalt-700);
+  color: #FFFFFF;
+}
+
+.btn-primary:hover {
+  background-color: var(--vesto-navy-900);
+  border-color: var(--vesto-navy-900);
+}
+
+.btn-navy {
+  background-color: var(--vesto-navy-900);
+  border-color: var(--vesto-navy-900);
+  color: #FFFFFF;
+}
+
+.btn-danger {
+  background-color: var(--vesto-magenta-600);
+  border-color: var(--vesto-magenta-600);
+  color: #FFFFFF;
+}
+
+.btn-sm {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* Layout & Panels */
+.workspace-shell {
+  display: grid;
+  grid-template-columns: 230px 1fr;
+  min-height: calc(100vh - 52px);
+}
+
+.side-nav {
+  background-color: #FFFFFF;
+  border-right: 1px solid var(--vesto-border-subtle);
+  padding: 14px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.side-section-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--vesto-text-secondary);
+  padding: 10px 8px 4px;
+}
+
+.side-btn {
+  text-align: left;
+  background: transparent;
+  border: 1px solid transparent;
+  border-left: 3px solid transparent;
+  border-radius: 2px;
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vesto-text-primary);
+  cursor: pointer;
+}
+
+.side-btn:hover {
+  background-color: var(--vesto-bg-subtle);
+}
+
+.side-btn.active {
+  background-color: #EBF0FC;
+  color: var(--vesto-cobalt-700);
+  border-color: #C5D4F5;
+  border-left-color: var(--vesto-cobalt-700);
+}
+
+.main-stage {
+  padding: 18px 22px;
+  overflow-x: auto;
+}
+
+.kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(175px, 1fr));
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.kpi-box {
+  background-color: #FFFFFF;
+  border: 1px solid var(--vesto-border-subtle);
+  border-top: 3px solid var(--vesto-navy-900);
+  border-radius: 3px;
+  padding: 12px 14px;
+}
+
+.kpi-box.accent-cobalt { border-top-color: var(--vesto-cobalt-700); }
+.kpi-box.accent-azure { border-top-color: var(--vesto-azure-500); }
+.kpi-box.accent-magenta { border-top-color: var(--vesto-magenta-600); }
+
+.kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--vesto-text-secondary);
+}
+
+.kpi-val {
+  font-size: 24px;
+  font-weight: 700;
+  margin-top: 4px;
+  font-variant-numeric: tabular-nums;
+}
+
+.panel {
+  background-color: #FFFFFF;
+  border: 1px solid var(--vesto-border-subtle);
+  border-radius: 3px;
+  margin-bottom: 16px;
+}
+
+.panel-head {
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--vesto-border-subtle);
+  background-color: #FAFBFD;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.panel-title {
+  font-size: 14px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.panel-body {
+  padding: 14px;
+}
+
+/* High-density Tables */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+
+.data-table th {
+  background-color: var(--vesto-navy-900);
+  color: #FFFFFF;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding: 8px 10px;
+  border-right: 1px solid #23306B;
+}
+
+.data-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--vesto-border-subtle);
+  vertical-align: middle;
+}
+
+.data-table tr:hover td {
+  background-color: #F2F6FD;
+}
+
+/* POS Layout */
+.pos-grid {
+  display: grid;
+  grid-template-columns: 1fr 370px;
+  gap: 16px;
+  padding: 16px 20px;
+}
+
+.pos-mode-header {
+  padding: 12px 16px;
+  color: #FFFFFF;
+  background-color: var(--vesto-navy-900);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: 3px 3px 0 0;
+}
+
+.pos-mode-header.return-mode {
+  background-color: var(--vesto-magenta-600);
+}
+
+.pos-total-box {
+  background-color: var(--vesto-navy-900);
+  color: #FFFFFF;
+  padding: 16px;
+  border-radius: 3px;
+  margin-bottom: 12px;
+}
+
+.pos-total-amount {
+  font-size: 36px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.non-fiscal-banner {
+  border: 1px solid var(--vesto-navy-900);
+  background-color: var(--vesto-bg-subtle);
+  padding: 8px 10px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+/* Mobile Palmare Shell */
+.palmare-stage {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
+  padding: 20px;
+  flex-wrap: wrap;
+}
+
+.palmare-frame {
+  width: 390px;
+  background-color: #FFFFFF;
+  border: 2px solid var(--vesto-navy-900);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.palmare-header {
+  background-color: var(--vesto-navy-900);
+  color: #FFFFFF;
+  padding: 12px 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.field-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.field-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: var(--vesto-text-secondary);
+}
+
+pre.code-box {
+  background-color: #10183F;
+  color: #FFFFFF;
+  padding: 12px;
+  border-radius: 3px;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 12px;
+  overflow-x: auto;
+  white-space: pre-wrap;
+}

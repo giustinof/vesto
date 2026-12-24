@@ -1,0 +1,17 @@
+{
+  "appId": "it.vittogroup.vesto.palmare",
+  "appName": "Vesto Palmare",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https",
+    "iosScheme": "capacitor"
+  },
+  "plugins": {
+    "BarcodeScanner": {
+      "formats": ["EAN_13", "EAN_8", "UPC_A", "CODE_128", "QR_CODE"]
+    },
+    "Camera": {
+      "saveToGallery": false
+    }
+  }
+}

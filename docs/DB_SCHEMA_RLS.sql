@@ -570,19 +570,22 @@ CREATE TABLE public.products (
     model_code citext NOT NULL,
     name text NOT NULL,
     description text,
-    brand_id uuid,
-    season_id uuid,
+    brand_id uuid NOT NULL,
+    season_id uuid NOT NULL,
     category_id uuid,
+    sector text,
     composition text,
-    made_in_country char(2),
+    made_in_country text,
     is_archived boolean NOT NULL DEFAULT false,
     legacy_atelier_ref text,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, id),
-    UNIQUE (tenant_id, model_code),
-    FOREIGN KEY (tenant_id, brand_id) REFERENCES public.brands(tenant_id, id) ON DELETE SET NULL,
-    FOREIGN KEY (tenant_id, season_id) REFERENCES public.seasons(tenant_id, id) ON DELETE SET NULL,
+    -- Validato su Prodotti.xml Vittogroup (145 omonimie di CODICE_MODELLO tra brand/stagioni diversi):
+    -- l'identita di modello e qualificata da brand + stagione
+    UNIQUE (tenant_id, brand_id, season_id, model_code),
+    FOREIGN KEY (tenant_id, brand_id) REFERENCES public.brands(tenant_id, id) ON DELETE RESTRICT,
+    FOREIGN KEY (tenant_id, season_id) REFERENCES public.seasons(tenant_id, id) ON DELETE RESTRICT,
     FOREIGN KEY (tenant_id, category_id) REFERENCES public.categories(tenant_id, id) ON DELETE SET NULL
 );
 
@@ -590,8 +593,8 @@ CREATE TRIGGER trg_products_updated_at
 BEFORE UPDATE ON public.products
 FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
--- Tabella Varianti: chiave logica univoca su (tenant_id, model_code, variant_code, size_code)
--- e EAN-13 interno IMMUTABILE con check digit valido.
+-- Tabella Varianti: chiave logica univoca su (tenant_id, product_id, variant_code, size_code)
+-- [modello qualificato + variante + taglia] e EAN-13 interno IMMUTABILE con check digit valido.
 CREATE TABLE public.product_variants (
     id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
     tenant_id uuid NOT NULL REFERENCES public.tenants(id) ON DELETE RESTRICT,
@@ -603,12 +606,13 @@ CREATE TABLE public.product_variants (
     internal_ean13 char(13) NOT NULL CHECK (public.is_valid_ean13(internal_ean13)),
     cost_price_cents bigint CHECK (cost_price_cents IS NULL OR cost_price_cents >= 0),
     is_active boolean NOT NULL DEFAULT true,
+    legacy_atelier_article_id text,
     legacy_mm_id_taglie_righe text,
     created_at timestamptz NOT NULL DEFAULT now(),
     updated_at timestamptz NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, id),
-    -- Chiave logica canonica richiesta: modello + variante + taglia
-    UNIQUE (tenant_id, model_code, variant_code, size_code),
+    -- Chiave logica canonica richiesta: modello (product_id) + variante + taglia
+    UNIQUE (tenant_id, product_id, variant_code, size_code),
     -- Univocita assoluta dell'EAN-13 interno nel tenant
     UNIQUE (tenant_id, internal_ean13),
     FOREIGN KEY (tenant_id, product_id) REFERENCES public.products(tenant_id, id) ON DELETE RESTRICT
