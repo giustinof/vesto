@@ -89,42 +89,54 @@ function notify(msg, type = "ok") {
 }
 
 function connectPairingSockets() {
+  const fixedApp = document.body?.dataset?.fixedApp || "";
   const proto = location.protocol === "https:" ? "wss:" : "ws:";
   const base = `${proto}//${location.host}/ws/pairing?room=${encodeURIComponent(state.pairingRoom)}`;
 
   if (state.wsCassa) state.wsCassa.close();
   if (state.wsPalmare) state.wsPalmare.close();
 
-  state.wsCassa = new WebSocket(`${base}&role=cassa`);
-  state.wsCassa.onmessage = async (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.type === "PAIRING_PRESENCE") {
-      state.pairingPresence = msg;
-      render();
-    } else if (msg.type === "PALMARE_BARCODE_SCAN" && msg.barcode) {
-      const ok = await addBarcodeToPosCart(msg.barcode, "ws_palmare");
-      state.wsCassa.send(
-        JSON.stringify({
-          type: "CASSA_SCAN_ACK",
-          barcode: msg.barcode,
-          accepted: ok.accepted,
-          label: ok.label,
-        })
-      );
-    }
-  };
+  const shouldOpenCassa = !fixedApp || fixedApp === "cassa";
+  const shouldOpenPalmare = !fixedApp || fixedApp === "palmare";
 
-  state.wsPalmare = new WebSocket(`${base}&role=palmare`);
-  state.wsPalmare.onmessage = (ev) => {
-    const msg = JSON.parse(ev.data);
-    if (msg.type === "PAIRING_PRESENCE") {
-      state.pairingPresence = msg;
-      render();
-    } else if (msg.type === "CASSA_SCAN_ACK") {
-      state.lastPalmareAck = msg;
-      render();
-    }
-  };
+  if (shouldOpenCassa) {
+    state.wsCassa = new WebSocket(`${base}&role=cassa`);
+    state.wsCassa.onmessage = async (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "PAIRING_PRESENCE") {
+        state.pairingPresence = msg;
+        render();
+      } else if (msg.type === "PALMARE_BARCODE_SCAN" && msg.barcode) {
+        const ok = await addBarcodeToPosCart(msg.barcode, "ws_palmare");
+        state.wsCassa.send(
+          JSON.stringify({
+            type: "CASSA_SCAN_ACK",
+            barcode: msg.barcode,
+            accepted: ok.accepted,
+            label: ok.label,
+            cartSnapshot: state.posCart,
+          })
+        );
+      }
+    };
+  }
+
+  if (shouldOpenPalmare) {
+    state.wsPalmare = new WebSocket(`${base}&role=palmare`);
+    state.wsPalmare.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === "PAIRING_PRESENCE") {
+        state.pairingPresence = msg;
+        render();
+      } else if (msg.type === "CASSA_SCAN_ACK") {
+        state.lastPalmareAck = msg;
+        if (Array.isArray(msg.cartSnapshot)) {
+          state.posCart = msg.cartSnapshot;
+        }
+        render();
+      }
+    };
+  }
 }
 
 async function refreshTenantData() {
@@ -1327,23 +1339,39 @@ window.addEventListener("keydown", (e) => {
 });
 
 async function initBootstrap(selectNewest = false) {
+  const fixedApp = document.body?.dataset?.fixedApp;
+  if (fixedApp) {
+    state.currentApp = fixedApp;
+  }
+
   const res = await fetch("/api/bootstrap");
   const data = await res.json();
   state.bootstrap = data;
   state.contexts = data.contexts || [];
-  if (selectNewest) state.activeContextIdx = state.contexts.length - 1;
+
+  const urlCtx = new URLSearchParams(location.search).get("ctx");
+  if (selectNewest) {
+    state.activeContextIdx = state.contexts.length - 1;
+  } else if (urlCtx !== null && state.contexts[Number(urlCtx)]) {
+    state.activeContextIdx = Number(urlCtx);
+  } else if (fixedApp === "cassa" && state.contexts[1]?.role === "cashier") {
+    // Su Vesto Cassa standalone seleziona di default l'operatore di cassa (per verificare il perimetro cassiere!)
+    state.activeContextIdx = 1;
+  }
 
   const sel = document.getElementById("rlsContextSelect");
-  sel.innerHTML = state.contexts
-    .map((c, i) => `<option value="${i}" ${i === state.activeContextIdx ? "selected" : ""}>${escapeHtml(c.label)}</option>`)
-    .join("");
-  sel.onchange = async () => {
-    state.activeContextIdx = Number(sel.value);
-    state.posCart = [];
-    state.aiSearchResult = null;
-    state.lastRenderedLabel = null;
-    await refreshTenantData();
-  };
+  if (sel) {
+    sel.innerHTML = state.contexts
+      .map((c, i) => `<option value="${i}" ${i === state.activeContextIdx ? "selected" : ""}>${escapeHtml(c.label)}</option>`)
+      .join("");
+    sel.onchange = async () => {
+      state.activeContextIdx = Number(sel.value);
+      state.posCart = [];
+      state.aiSearchResult = null;
+      state.lastRenderedLabel = null;
+      await refreshTenantData();
+    };
+  }
 }
 
 (async () => {

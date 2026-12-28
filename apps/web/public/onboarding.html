@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VESTO — Launchpad & Onboarding Self-Service SaaS</title>
+  <link rel="icon" type="image/png" href="/brand/vesto-mark.png" />
+  <link rel="stylesheet" href="/vesto.css" />
+  <style>
+    .hero-portal {
+      background-color: var(--vesto-navy-900);
+      color: #FFFFFF;
+      border-bottom: 3px solid var(--vesto-cobalt-700);
+      padding: 28px 24px;
+    }
+    .hero-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .portal-container {
+      max-width: 1240px;
+      margin: 24px auto;
+      padding: 0 20px;
+    }
+    .apps-launchpad {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    .app-launch-card {
+      background: #FFFFFF;
+      border: 1px solid var(--vesto-navy-900);
+      border-top: 4px solid var(--vesto-cobalt-700);
+      border-radius: 3px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .app-launch-card.cassa-card { border-top-color: var(--vesto-navy-900); }
+    .app-launch-card.palmare-card { border-top-color: var(--vesto-azure-500); }
+    .step-indicator {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      border: 1px solid var(--vesto-border-subtle);
+      margin-bottom: 18px;
+      background: var(--vesto-bg-subtle);
+    }
+    .step-cell {
+      padding: 10px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      border-right: 1px solid var(--vesto-border-subtle);
+      color: var(--vesto-text-secondary);
+    }
+    .step-cell.active {
+      background: var(--vesto-cobalt-700);
+      color: #FFFFFF;
+    }
+  </style>
+</head>
+<body>
+  <header class="hero-portal">
+    <div class="hero-inner">
+      <div style="display:flex;align-items:center;gap:16px;">
+        <div style="background:#FFF;padding:6px;border-radius:3px;width:54px;height:54px;display:flex;align-items:center;justify-content:center;">
+          <img src="/brand/vesto-mark.png" alt="Vesto" style="width:100%;height:100%;object-fit:contain;" />
+        </div>
+        <div>
+          <div style="font-size:24px;font-weight:700;letter-spacing:0.08em;">VESTO CLOUD &amp; SUITE LAUNCHPAD</div>
+          <div style="font-size:12px;color:var(--vesto-azure-500);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;">
+            Connesso a Supabase Cloud (Schema Isolato <code>vesto</code> · FORCE ROW LEVEL SECURITY · pgvector)
+          </div>
+        </div>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center;">
+        <span class="tag tag-ok" id="dbStatusBadge">SUPABASE LIVE</span>
+        <a class="btn" href="/suite">Vista Unificata 4-in-1</a>
+      </div>
+    </div>
+  </header>
+
+  <main class="portal-container">
+    <div id="flashBox"></div>
+
+    <!-- LAUNCHPAD DELLE 3 APPLICAZIONI DEDICATE -->
+    <div style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;">
+      <h2 style="font-size:16px;text-transform:uppercase;letter-spacing:0.04em;">1. Avvia le Applicazioni Dedicate per Ruolo e Dispositivo</h2>
+      <span style="font-size:12px;color:var(--vesto-text-secondary);">Suggerimento: apri <strong>Vesto Cassa</strong> e <strong>Vesto Palmare</strong> affiancati per vedere il pairing WebSocket live</span>
+    </div>
+
+    <section class="apps-launchpad">
+      <!-- VESTO GESTIONE -->
+      <article class="app-launch-card">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="tag tag-cobalt">TAURI v2 DESKTOP · WIN / MAC / LINUX</span>
+            <span class="tag">BACKOFFICE</span>
+          </div>
+          <h3 style="font-size:20px;margin-bottom:6px;">Vesto Gestione</h3>
+          <p style="color:var(--vesto-text-secondary);font-size:13px;">
+            Direzione, Magazzino Baricentro e Responsabili Boutique: matrice taglie/colori, allocazione EAN-13 interni immutabili + alias, Sync selettiva e revocabile Drestige, Designer Etichette ZPL II &amp; PDF, <strong>Annulli Esclusivi Cassa</strong>, AI Visual Search (<code>pgvector</code>), Licensing Ed25519 e Assistenza Remota Opt-In.
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <a class="btn btn-primary" style="flex:1;" href="/gestione" target="_blank">Apri Vesto Gestione</a>
+        </div>
+      </article>
+
+      <!-- VESTO CASSA -->
+      <article class="app-launch-card cassa-card">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="tag">TAURI v2 DESKTOP · SQLITE OFFLINE</span>
+            <span class="tag tag-warn">NON FISCALE</span>
+          </div>
+          <h3 style="font-size:20px;margin-bottom:6px;">Vesto Cassa</h3>
+          <p style="color:var(--vesto-text-secondary);font-size:13px;">
+            Postazione Punto Vendita full-screen ad alta velocità: lettura pistola HID e ricezione WebSocket dal Palmare, Vendite (`F2`), Resi (`F6`), Scambi, conferma rapida (`F12`), continuità offline su SQLite locale con lease Ed25519 a 72h. Nessun annullo locale, nessuna integrazione AdE.
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <a class="btn btn-navy" style="flex:1;" href="/cassa" target="_blank">Apri Vesto Cassa</a>
+        </div>
+      </article>
+
+      <!-- VESTO PALMARE -->
+      <article class="app-launch-card palmare-card">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <span class="tag tag-ok">CAPACITOR MOBILE · iOS &amp; ANDROID</span>
+            <span class="tag tag-cobalt">WEBSOCKET PAIRING</span>
+          </div>
+          <h3 style="font-size:20px;margin-bottom:6px;">Vesto Palmare</h3>
+          <p style="color:var(--vesto-text-secondary);font-size:13px;">
+            App nativa smartphone da corsia e camerino: scansione codici con invio WebSocket istantaneo al carrello di Vesto Cassa + conferma ACK, consultazione disponibilità real-time sulle 4 sedi (`BAR`, `VTB`, `DRE`, `POL`), scatto e upload foto capi su Cloud Storage + coda NAS.
+          </p>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <a class="btn btn-primary" style="flex:1;" href="/palmare" target="_blank">Apri Vesto Palmare</a>
+        </div>
+      </article>
+    </section>
+
+    <!-- WIZARD ONBOARDING SELF-SERVICE MULTI-STEP PER NEGOZI ESTERNI -->
+    <section class="panel">
+      <div class="panel-head">
+        <div>
+          <div class="panel-title">2. Onboarding Self-Service Multi-Step per Negozi Esterni (Vercel Web Portal)</div>
+          <small style="color:var(--vesto-text-secondary);">Provisioning atomico su Supabase (<code>vesto.rpc_complete_tenant_onboarding</code>) senza alcun intervento manuale sul codice</small>
+        </div>
+        <span class="tag tag-ok">FORCE RLS ISOLATED</span>
+      </div>
+      <div class="panel-body">
+        <div class="step-indicator" id="wizStepsHeader">
+          <div class="step-cell active" data-step="1">Passo 1 · Titolare &amp; Azienda</div>
+          <div class="step-cell" data-step="2">Passo 2 · Sedi &amp; Magazzini</div>
+          <div class="step-cell" data-step="3">Passo 3 · Policy EAN-13 &amp; Piano</div>
+          <div class="step-cell" data-step="4">Passo 4 · Attivazione Atomica</div>
+        </div>
+
+        <form id="wizardForm">
+          <div class="wiz-pane" data-pane="1">
+            <div class="form-grid">
+              <div class="field-group"><label class="field-label">Nome e Cognome Titolare</label><input class="input-sharp" name="owner_full_name" value="Elena Conti" required /></div>
+              <div class="field-group"><label class="field-label">Email Aziendale</label><input class="input-sharp" type="email" name="owner_email" value="direzione@atelierconti.it" required /></div>
+              <div class="field-group"><label class="field-label">Ragione Sociale</label><input class="input-sharp" name="legal_name" value="Atelier Conti Roma S.r.l." required /></div>
+              <div class="field-group"><label class="field-label">Insegna Commerciale</label><input class="input-sharp" name="display_name" value="Atelier Conti Roma" required /></div>
+              <div class="field-group"><label class="field-label">Slug Tenant Univoco</label><input class="input-sharp" name="slug" id="slugInput" value="atelier-conti-roma" required /></div>
+            </div>
+            <div style="margin-top:16px;display:flex;justify-content:flex-end;">
+              <button type="button" class="btn btn-primary" onclick="setStep(2)">Continua a Sedi &amp; Magazzini -></button>
+            </div>
+          </div>
+
+          <div class="wiz-pane" data-pane="2" style="display:none;">
+            <div class="form-grid">
+              <div class="field-group"><label class="field-label">Codice Boutique 1</label><input class="input-sharp" name="store1_code" value="ROM01" required /></div>
+              <div class="field-group"><label class="field-label">Nome Boutique 1</label><input class="input-sharp" name="store1_name" value="Boutique Via Condotti" required /></div>
+              <div class="field-group"><label class="field-label">Codice Boutique 2 (Opz.)</label><input class="input-sharp" name="store2_code" value="ROM02" /></div>
+              <div class="field-group"><label class="field-label">Nome Boutique 2 (Opz.)</label><input class="input-sharp" name="store2_name" value="Boutique Parioli" /></div>
+              <div class="field-group"><label class="field-label">Codice Magazzino Centrale (Opz.)</label><input class="input-sharp" name="wh_code" value="HUBROM" /></div>
+              <div class="field-group"><label class="field-label">Nome Magazzino Centrale</label><input class="input-sharp" name="wh_name" value="Polo Logistico Roma" /></div>
+            </div>
+            <div style="margin-top:16px;display:flex;justify-content:space-between;">
+              <button type="button" class="btn" onclick="setStep(1)"><- Indietro</button>
+              <button type="button" class="btn btn-primary" onclick="setStep(3)">Continua a Policy EAN-13 &amp; Piano -></button>
+            </div>
+          </div>
+
+          <div class="wiz-pane" data-pane="3" style="display:none;">
+            <div class="form-grid">
+              <div class="field-group">
+                <label class="field-label">Prefisso GS1 EAN-13 Interno (Range 200–299)</label>
+                <input class="input-sharp num" name="gs1_prefix" id="eanPrefixInput" value="230" pattern="^2[0-9]{2}$" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Offset Progressivo Iniziale</label>
+                <input class="input-sharp num" type="number" name="initial_ean_seq" id="eanSeqInput" value="500" min="0" required />
+              </div>
+              <div class="field-group">
+                <label class="field-label">Anteprima Primo EAN-13 Immutabile</label>
+                <div class="input-sharp num" id="eanPreviewBox" style="background:var(--vesto-bg-subtle);font-weight:700;">2300000005012</div>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Piano &amp; Feature Flag AI Assistant</label>
+                <select class="select-sharp" name="plan">
+                  <option value="standard">Standard (POS + Gestione + Etichette · AI Bloccata Paywall)</option>
+                  <option value="pro">Pro (+ Connettore E-Commerce · AI Bloccata Paywall)</option>
+                  <option value="enterprise">Enterprise (+ AI Visual Search pgvector Attiva)</option>
+                </select>
+              </div>
+              <div class="field-group">
+                <label class="field-label">Grace Period Offline Lease Ed25519 (Ore)</label>
+                <input class="input-sharp num" type="number" name="offline_grace_hours" value="72" min="24" max="168" required />
+              </div>
+            </div>
+            <div style="margin-top:16px;display:flex;justify-content:space-between;">
+              <button type="button" class="btn" onclick="setStep(2)"><- Indietro</button>
+              <button type="button" class="btn btn-primary" onclick="setStep(4)">Verifica Riepilogo -></button>
+            </div>
+          </div>
+
+          <div class="wiz-pane" data-pane="4" style="display:none;">
+            <div style="padding:14px;border:1px solid var(--vesto-navy-900);background:var(--vesto-bg-subtle);margin-bottom:16px;">
+              <strong>Provisioning Atomico pronto su Supabase Cloud (Schema <code>vesto</code>):</strong>
+              <p style="margin-top:4px;font-size:13px;">Verranno creati in un'unica transazione RLS: Tenant isolato, Sedi &amp; Registri Cassa, Policy EAN-13 immutabile, Listino Retail, Template Etichetta 50x30mm ZPL/PDF, Licenza Dispositivi Ed25519 e riga fondativa nell'Audit Log append-only.</p>
+            </div>
+            <div style="display:flex;justify-content:space-between;">
+              <button type="button" class="btn" onclick="setStep(3)"><- Modifica Parametri</button>
+              <button type="submit" class="btn btn-primary">Completa Onboarding su Supabase &amp; Apri Vesto Gestione</button>
+            </div>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <!-- TABELLA TENANT ATTIVI NEL PROGETTO -->
+    <section class="panel">
+      <div class="panel-head">
+        <div class="panel-title">Sessioni Multi-Tenant Disponibili per il Test RLS</div>
+        <span class="tag tag-cobalt" id="ctxCountTag">0 Sessioni</span>
+      </div>
+      <div class="panel-body" style="padding:0;">
+        <table class="data-table">
+          <thead><tr><th>Sessione / Ruolo</th><th>Tenant UUID (Supabase)</th><th>Ruolo RBAC</th><th>Accesso Diretto</th></tr></thead>
+          <tbody id="contextsTableBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    function computeEan13(p12) {
+      let s = 0;
+      for (let i = 0; i < 12; i++) s += Number(p12[i]) * (i % 2 === 0 ? 1 : 3);
+      return p12 + ((10 - (s % 10)) % 10);
+    }
+    function updateEanPreview() {
+      const pref = (document.getElementById("eanPrefixInput").value || "230").slice(0, 3).padEnd(3, "0");
+      const seq = Math.max(0, Number(document.getElementById("eanSeqInput").value || 0)) + 1;
+      const p12 = pref + String(seq).padStart(9, "0");
+      document.getElementById("eanPreviewBox").textContent = /^[0-9]{12}$/.test(p12) ? computeEan13(p12) : "Prefisso non valido";
+    }
+    document.getElementById("eanPrefixInput").addEventListener("input", updateEanPreview);
+    document.getElementById("eanSeqInput").addEventListener("input", updateEanPreview);
+    document.getElementById("slugInput").value = "atelier-conti-" + Math.floor(100 + Math.random() * 899);
+    updateEanPreview();
+
+    window.setStep = function(n) {
+      document.querySelectorAll(".wiz-pane").forEach((el) => {
+        el.style.display = Number(el.dataset.pane) === n ? "block" : "none";
+      });
+      document.querySelectorAll("#wizStepsHeader .step-cell").forEach((el) => {
+        el.classList.toggle("active", Number(el.dataset.step) === n);
+      });
+    };
+
+    async function loadContexts() {
+      const r = await fetch("/api/bootstrap");
+      const data = await r.json();
+      const list = data.contexts || [];
+      document.getElementById("ctxCountTag").textContent = list.length + " Sessioni";
+      document.getElementById("contextsTableBody").innerHTML = list.map((c, idx) => `
+        <tr>
+          <td><strong>${c.label}</strong></td>
+          <td><code>${c.tenantId}</code></td>
+          <td><span class="tag ${c.role === 'cashier' ? 'tag-warn' : 'tag-cobalt'}">${c.role}</span></td>
+          <td>
+            <a class="btn btn-sm btn-primary" href="/gestione?ctx=${idx}">Apri in Gestione</a>
+            <a class="btn btn-sm btn-navy" href="/cassa?ctx=${idx}">Apri in Cassa</a>
+            <a class="btn btn-sm" href="/palmare?ctx=${idx}">Apri in Palmare</a>
+          </td>
+        </tr>
+      `).join("");
+    }
+
+    document.getElementById("wizardForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const fd = Object.fromEntries(new FormData(e.target).entries());
+      const locations = [{ code: fd.store1_code, name: fd.store1_name, location_type: "store", serves_ecommerce: true }];
+      if (fd.store2_code) locations.push({ code: fd.store2_code, name: fd.store2_name || fd.store2_code, location_type: "store", serves_ecommerce: true });
+      if (fd.wh_code) locations.push({ code: fd.wh_code, name: fd.wh_name || fd.wh_code, location_type: "warehouse", serves_ecommerce: true });
+
+      const res = await fetch("/api/onboarding/complete", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ...fd, locations }),
+      });
+      const out = await res.json();
+      if (!res.ok) {
+        document.getElementById("flashBox").innerHTML = `<div class="clock-tampered-overlay">Errore Onboarding: ${out.error}</div>`;
+        return;
+      }
+      await loadContexts();
+      const r2 = await (await fetch("/api/bootstrap")).json();
+      const newIdx = (r2.contexts || []).length - 1;
+      window.location.href = `/gestione?ctx=${newIdx}`;
+    });
+
+    loadContexts();
+  </script>
+</body>
+</html>

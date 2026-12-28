@@ -225,14 +225,14 @@ export async function runOneShotAtelierCutover({
     const tenantId = authContext.tenantId;
 
     // Recupera mappa locations (BAR, VTB, DRE, POL) e listino default
-    const locRes = await client.query("SELECT id, upper(code::text) AS code FROM public.locations WHERE tenant_id = $1", [tenantId]);
+    const locRes = await client.query("SELECT id, upper(code::text) AS code FROM vesto.locations WHERE tenant_id = $1", [tenantId]);
     const locByCode = new Map(locRes.rows.map((r) => [r.code, r.id]));
 
-    const plRes = await client.query("SELECT id FROM public.price_lists WHERE tenant_id = $1 ORDER BY is_default_retail DESC LIMIT 1", [tenantId]);
+    const plRes = await client.query("SELECT id FROM vesto.price_lists WHERE tenant_id = $1 ORDER BY is_default_retail DESC LIMIT 1", [tenantId]);
     const priceListId = plRes.rows[0].id;
 
     const eanPolRes = await client.query(
-      "SELECT gs1_internal_prefix, last_allocated_seq FROM public.tenant_ean_policies WHERE tenant_id = $1 FOR UPDATE",
+      "SELECT gs1_internal_prefix, last_allocated_seq FROM vesto.tenant_ean_policies WHERE tenant_id = $1 FOR UPDATE",
       [tenantId]
     );
     const gs1Prefix = eanPolRes.rows[0].gs1_internal_prefix;
@@ -240,7 +240,7 @@ export async function runOneShotAtelierCutover({
 
     // Registra run di cutover con l'audit completo dei 255.447 record
     const runRes = await client.query(
-      `INSERT INTO public.atelier_import_runs (tenant_id, status, files_manifest_json, started_by_user_id)
+      `INSERT INTO vesto.atelier_import_runs (tenant_id, status, files_manifest_json, started_by_user_id)
        VALUES ($1, 'staging', $2::jsonb, $3)
        RETURNING id`,
       [tenantId, JSON.stringify(fullAudit.files), authContext.userId]
@@ -250,7 +250,7 @@ export async function runOneShotAtelierCutover({
     // Persisti record in quarantena per ispezione e risoluzione in Vesto Gestione
     for (const q of quarantinedRecords) {
       const stg = await client.query(
-        `INSERT INTO public.atelier_staging_records (
+        `INSERT INTO vesto.atelier_staging_records (
            tenant_id, import_run_id, source_file, xml_row_index, source_primary_key,
            mm_id_taglie_righe, rf_record_id, cancellato_flag, logical_variant_key, raw_xml_json, record_status
          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, 'quarantined')
@@ -270,7 +270,7 @@ export async function runOneShotAtelierCutover({
       );
 
       await client.query(
-        `INSERT INTO public.atelier_quarantine_records (
+        `INSERT INTO vesto.atelier_quarantine_records (
            tenant_id, import_run_id, staging_record_id, source_file, anomaly_code, anomaly_message, resolution_action
          ) VALUES ($1, $2, $3, $4, $5, $6, 'unresolved')`,
         [tenantId, importRunId, stg.rows[0].id, q.sourceFile, q.anomalyCode, q.anomalyMessage]
@@ -292,7 +292,7 @@ export async function runOneShotAtelierCutover({
     for (const art of selectedArticles.values()) {
       if (!brandIdMap.has(art.brand)) {
         const b = await client.query(
-          `INSERT INTO public.brands (tenant_id, code, name)
+          `INSERT INTO vesto.brands (tenant_id, code, name)
            VALUES ($1, $2, $3)
            ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name
            RETURNING id`,
@@ -303,7 +303,7 @@ export async function runOneShotAtelierCutover({
 
       if (!seasonIdMap.has(art.season)) {
         const s = await client.query(
-          `INSERT INTO public.seasons (tenant_id, code, name)
+          `INSERT INTO vesto.seasons (tenant_id, code, name)
            VALUES ($1, $2, $3)
            ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name
            RETURNING id`,
@@ -314,7 +314,7 @@ export async function runOneShotAtelierCutover({
 
       if (!categoryIdMap.has(art.categoryCode)) {
         const c = await client.query(
-          `INSERT INTO public.categories (tenant_id, code, name)
+          `INSERT INTO vesto.categories (tenant_id, code, name)
            VALUES ($1, $2, $3)
            ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name
            RETURNING id`,
@@ -327,7 +327,7 @@ export async function runOneShotAtelierCutover({
       let productId = productIdMap.get(prodLookupKey);
       if (!productId) {
         const p = await client.query(
-          `INSERT INTO public.products (
+          `INSERT INTO vesto.products (
              tenant_id, model_code, name, brand_id, season_id, category_id, sector, composition, made_in_country, legacy_atelier_ref
            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
            ON CONFLICT (tenant_id, brand_id, season_id, model_code) DO UPDATE SET updated_at = clock_timestamp()
@@ -372,7 +372,7 @@ export async function runOneShotAtelierCutover({
         const internalEan13 = computeEan13CheckDigit(`${gs1Prefix}${String(nextSeq).padStart(9, "0")}`);
 
         const vRes = await client.query(
-          `INSERT INTO public.product_variants (
+          `INSERT INTO vesto.product_variants (
              tenant_id, product_id, model_code, variant_code, color_label, size_code,
              internal_ean13, legacy_atelier_article_id, legacy_mm_id_taglie_righe
            ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
@@ -394,7 +394,7 @@ export async function runOneShotAtelierCutover({
               ? "UPCA"
               : "SUPPLIER_CUSTOM";
           await client.query(
-            `INSERT INTO public.variant_barcodes (
+            `INSERT INTO vesto.variant_barcodes (
                tenant_id, variant_id, barcode_value, barcode_format, source_label, is_primary_external
              ) VALUES ($1, $2, $3, $4, 'atelier_cutover', true)
              ON CONFLICT (tenant_id, barcode_value) DO NOTHING`,
@@ -410,7 +410,7 @@ export async function runOneShotAtelierCutover({
             : null;
 
         await client.query(
-          `INSERT INTO public.variant_prices (tenant_id, price_list_id, variant_id, list_price_cents, sale_price_cents)
+          `INSERT INTO vesto.variant_prices (tenant_id, price_list_id, variant_id, list_price_cents, sale_price_cents)
            VALUES ($1, $2, $3, $4, $5)
            ON CONFLICT (tenant_id, price_list_id, variant_id) DO UPDATE SET list_price_cents = EXCLUDED.list_price_cents`,
           [tenantId, priceListId, variantId, listPrice, salePrice]
@@ -422,14 +422,14 @@ export async function runOneShotAtelierCutover({
           if (!locId || qty === 0) continue;
 
           await client.query(
-            `INSERT INTO public.inventory_balances (tenant_id, location_id, variant_id, on_hand_qty)
+            `INSERT INTO vesto.inventory_balances (tenant_id, location_id, variant_id, on_hand_qty)
              VALUES ($1, $2, $3, $4)
              ON CONFLICT (tenant_id, location_id, variant_id) DO UPDATE SET on_hand_qty = EXCLUDED.on_hand_qty`,
             [tenantId, locId, variantId, qty]
           );
 
           await client.query(
-            `INSERT INTO public.inventory_movements (
+            `INSERT INTO vesto.inventory_movements (
                tenant_id, location_id, variant_id, movement_type, qty_delta, balance_after,
                reference_type, reference_id, idempotency_key, actor_user_id, notes
              ) VALUES ($1, $2, $3, 'atelier_cutover', $4, $4, 'atelier_import_run', $5, $6, $7, 'Cutover iniziale una tantum Atelier XML')`,
@@ -460,7 +460,7 @@ export async function runOneShotAtelierCutover({
         const fakeSha = Buffer.from(`${art.aid}:${ph.fileName}`).toString("hex").padEnd(64, "0").slice(0, 64);
 
         const mRes = await client.query(
-          `INSERT INTO public.media_assets (
+          `INSERT INTO vesto.media_assets (
              tenant_id, product_id, variant_id, cloud_storage_key, cdn_public_url,
              mime_type, byte_size, sha256_checksum, sort_order, is_primary,
              nas_archive_status, nas_archive_path, legacy_rf_record_id
@@ -486,7 +486,7 @@ export async function runOneShotAtelierCutover({
           const visualDesc = `${art.brandDisplay} ${art.categoryName} ${art.sector} ${art.color} ${art.fabric} ${art.model}`;
           const vec768 = computeVisualFeatureVector768(visualDesc);
           await client.query(
-            `INSERT INTO public.variant_visual_embeddings (
+            `INSERT INTO vesto.variant_visual_embeddings (
                tenant_id, product_id, variant_id, media_asset_id, embedding
              ) VALUES ($1, $2, $3, $4, $5::vector(768))
              ON CONFLICT (tenant_id, media_asset_id, embedding_model) DO NOTHING`,
@@ -499,7 +499,7 @@ export async function runOneShotAtelierCutover({
 
     // Aggiorna contatore sequenza EAN-13 del tenant
     await client.query(
-      "UPDATE public.tenant_ean_policies SET last_allocated_seq = $2, updated_at = clock_timestamp() WHERE tenant_id = $1",
+      "UPDATE vesto.tenant_ean_policies SET last_allocated_seq = $2, updated_at = clock_timestamp() WHERE tenant_id = $1",
       [tenantId, nextSeq]
     );
 
@@ -507,7 +507,7 @@ export async function runOneShotAtelierCutover({
     let importedCustomersCount = 0;
     for (const c of customersToImport) {
       await client.query(
-        `INSERT INTO public.pos_customers (tenant_id, customer_code, full_name, email, phone, notes, legacy_atelier_customer_id)
+        `INSERT INTO vesto.pos_customers (tenant_id, customer_code, full_name, email, phone, notes, legacy_atelier_customer_id)
          VALUES ($1, $2, $3, $4, $5, $6, $7)
          ON CONFLICT (tenant_id, customer_code) DO NOTHING`,
         [tenantId, `ATL-${c.cid}`, c.fullName, c.email, c.phone, c.city ? `Città: ${c.city}` : null, c.cid]
@@ -532,7 +532,7 @@ export async function runOneShotAtelierCutover({
     };
 
     await client.query(
-      `UPDATE public.atelier_import_runs
+      `UPDATE vesto.atelier_import_runs
           SET status = 'committed',
               cutover_report_json = $3::jsonb,
               committed_at = clock_timestamp()
@@ -541,7 +541,7 @@ export async function runOneShotAtelierCutover({
     );
 
     await client.query(
-      `INSERT INTO public.audit_logs (
+      `INSERT INTO vesto.audit_logs (
          tenant_id, actor_user_id, module, action_code, entity_type, entity_id, after_json
        ) VALUES ($1, $2, 'one-shot-atelier-import', 'ATELIER_CUTOVER_COMMITTED', 'atelier_import_run', $3, $4::jsonb)`,
       [tenantId, authContext.userId, importRunId, JSON.stringify(cutoverSummary.committedSlice)]

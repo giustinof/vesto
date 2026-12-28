@@ -121,14 +121,14 @@ async function hydrateInitialCassaSqlite() {
            COALESCE(vp.list_price_cents, 0)::integer AS retail_price_cents,
            COALESCE(ib.on_hand_qty, 0)::integer AS local_on_hand_qty,
            ARRAY_REMOVE(ARRAY_AGG(vb.barcode_value::text), NULL) AS aliases
-         FROM public.product_variants pv
-         JOIN public.products p ON p.tenant_id = pv.tenant_id AND p.id = pv.product_id
-         JOIN public.brands b ON b.tenant_id = p.tenant_id AND b.id = p.brand_id
-         JOIN public.seasons s ON s.tenant_id = p.tenant_id AND s.id = p.season_id
-         LEFT JOIN public.variant_prices vp ON vp.tenant_id = pv.tenant_id AND vp.variant_id = pv.id
-         LEFT JOIN public.inventory_balances ib
+         FROM vesto.product_variants pv
+         JOIN vesto.products p ON p.tenant_id = pv.tenant_id AND p.id = pv.product_id
+         JOIN vesto.brands b ON b.tenant_id = p.tenant_id AND b.id = p.brand_id
+         JOIN vesto.seasons s ON s.tenant_id = p.tenant_id AND s.id = p.season_id
+         LEFT JOIN vesto.variant_prices vp ON vp.tenant_id = pv.tenant_id AND vp.variant_id = pv.id
+         LEFT JOIN vesto.inventory_balances ib
            ON ib.tenant_id = pv.tenant_id AND ib.variant_id = pv.id AND ib.location_id = $2
-         LEFT JOIN public.variant_barcodes vb
+         LEFT JOIN vesto.variant_barcodes vb
            ON vb.tenant_id = pv.tenant_id AND vb.variant_id = pv.id
          WHERE pv.tenant_id = $1
          GROUP BY pv.id, pv.product_id, b.name, s.code, pv.model_code, p.name, pv.variant_code,
@@ -147,9 +147,17 @@ const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
     const pathname = url.pathname;
 
-    // Static assets & UI
-    if (req.method === "GET" && pathname === "/") {
-      const html = fs.readFileSync(path.join(ROOT_DIR, "apps/web/public/index.html"), "utf8");
+    // Static assets & Dedicated Software Interfaces
+    const htmlRoutes = {
+      "/": path.join(ROOT_DIR, "apps/web/public/onboarding.html"),
+      "/onboarding": path.join(ROOT_DIR, "apps/web/public/onboarding.html"),
+      "/gestione": path.join(ROOT_DIR, "apps/gestione/dist/index.html"),
+      "/cassa": path.join(ROOT_DIR, "apps/cassa/dist/index.html"),
+      "/palmare": path.join(ROOT_DIR, "apps/palmare/dist/index.html"),
+      "/suite": path.join(ROOT_DIR, "apps/web/public/index.html"),
+    };
+    if (req.method === "GET" && htmlRoutes[pathname]) {
+      const html = fs.readFileSync(htmlRoutes[pathname], "utf8");
       res.writeHead(200, { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" });
       return res.end(html);
     }
@@ -218,28 +226,28 @@ const server = http.createServer(async (req, res) => {
     if (req.method === "GET" && pathname === "/api/tenant/overview") {
       const auth = extractAuthContext(req);
       const data = await withRlsTransaction(auth, async (client) => {
-        const tenant = (await client.query("SELECT * FROM public.tenants")).rows[0] || null;
+        const tenant = (await client.query("SELECT * FROM vesto.tenants")).rows[0] || null;
         if (!tenant) return { tenant: null };
 
         const locations = (
           await client.query(
             `SELECT l.*, COALESCE(SUM(ib.on_hand_qty), 0)::integer AS total_units
-               FROM public.locations l
-               LEFT JOIN public.inventory_balances ib ON ib.tenant_id = l.tenant_id AND ib.location_id = l.id
+               FROM vesto.locations l
+               LEFT JOIN vesto.inventory_balances ib ON ib.tenant_id = l.tenant_id AND ib.location_id = l.id
               GROUP BY l.id
               ORDER BY l.location_type DESC, l.code ASC`
           )
         ).rows;
 
-        const eanPolicy = (await client.query("SELECT * FROM public.tenant_ean_policies")).rows[0] || null;
-        const licenses = (await client.query("SELECT * FROM public.licenses ORDER BY created_at DESC")).rows;
+        const eanPolicy = (await client.query("SELECT * FROM vesto.tenant_ean_policies")).rows[0] || null;
+        const licenses = (await client.query("SELECT * FROM vesto.licenses ORDER BY created_at DESC")).rows;
         const devices = (
           await client.query(
             `SELECT d.*, l.code::text AS location_code,
-                    (SELECT server_received_at FROM public.device_heartbeats hb WHERE hb.tenant_id = d.tenant_id AND hb.device_id = d.id ORDER BY server_received_at DESC LIMIT 1) AS last_heartbeat_at,
-                    (SELECT sqlite_outbox_pending_count FROM public.device_heartbeats hb WHERE hb.tenant_id = d.tenant_id AND hb.device_id = d.id ORDER BY server_received_at DESC LIMIT 1) AS last_outbox_pending
-               FROM public.devices d
-               LEFT JOIN public.locations l ON l.tenant_id = d.tenant_id AND l.id = d.assigned_location_id
+                    (SELECT server_received_at FROM vesto.device_heartbeats hb WHERE hb.tenant_id = d.tenant_id AND hb.device_id = d.id ORDER BY server_received_at DESC LIMIT 1) AS last_heartbeat_at,
+                    (SELECT sqlite_outbox_pending_count FROM vesto.device_heartbeats hb WHERE hb.tenant_id = d.tenant_id AND hb.device_id = d.id ORDER BY server_received_at DESC LIMIT 1) AS last_outbox_pending
+               FROM vesto.devices d
+               LEFT JOIN vesto.locations l ON l.tenant_id = d.tenant_id AND l.id = d.assigned_location_id
               ORDER BY d.created_at ASC`
           )
         ).rows;
@@ -247,33 +255,33 @@ const server = http.createServer(async (req, res) => {
         const counts = (
           await client.query(`
             SELECT
-              (SELECT COUNT(*)::int FROM public.products) AS products_count,
-              (SELECT COUNT(*)::int FROM public.product_variants) AS variants_count,
-              (SELECT COUNT(*)::int FROM public.variant_barcodes) AS aliases_count,
-              (SELECT COALESCE(SUM(on_hand_qty), 0)::int FROM public.inventory_balances) AS total_stock_units,
-              (SELECT COUNT(*)::int FROM public.commerce_publications WHERE is_published = true) AS drestige_published_count,
-              (SELECT COUNT(*)::int FROM public.media_assets WHERE nas_archive_status = 'pending') AS nas_pending_count,
-              (SELECT COUNT(*)::int FROM public.media_assets WHERE nas_archive_status = 'synced') AS nas_synced_count,
-              (SELECT COUNT(*)::int FROM public.variant_visual_embeddings) AS embeddings_count
+              (SELECT COUNT(*)::int FROM vesto.products) AS products_count,
+              (SELECT COUNT(*)::int FROM vesto.product_variants) AS variants_count,
+              (SELECT COUNT(*)::int FROM vesto.variant_barcodes) AS aliases_count,
+              (SELECT COALESCE(SUM(on_hand_qty), 0)::int FROM vesto.inventory_balances) AS total_stock_units,
+              (SELECT COUNT(*)::int FROM vesto.commerce_publications WHERE is_published = true) AS drestige_published_count,
+              (SELECT COUNT(*)::int FROM vesto.media_assets WHERE nas_archive_status = 'pending') AS nas_pending_count,
+              (SELECT COUNT(*)::int FROM vesto.media_assets WHERE nas_archive_status = 'synced') AS nas_synced_count,
+              (SELECT COUNT(*)::int FROM vesto.variant_visual_embeddings) AS embeddings_count
           `)
         ).rows[0];
 
         const activeSupport = (
           await client.query(
-            "SELECT id, scope, status, created_at, expires_at FROM public.remote_support_sessions WHERE status IN ('pending', 'active') AND expires_at > now() ORDER BY created_at DESC LIMIT 1"
+            "SELECT id, scope, status, created_at, expires_at FROM vesto.remote_support_sessions WHERE status IN ('pending', 'active') AND expires_at > now() ORDER BY created_at DESC LIMIT 1"
           )
         ).rows[0] || null;
 
         const registers = (
           await client.query(
             `SELECT r.*, l.code::text AS location_code, l.name AS location_name
-               FROM public.pos_registers r
-               JOIN public.locations l ON l.tenant_id = r.tenant_id AND l.id = r.location_id
+               FROM vesto.pos_registers r
+               JOIN vesto.locations l ON l.tenant_id = r.tenant_id AND l.id = r.location_id
               ORDER BY l.code ASC`
           )
         ).rows;
 
-        const templates = (await client.query("SELECT * FROM public.label_templates ORDER BY is_default DESC, created_at ASC")).rows;
+        const templates = (await client.query("SELECT * FROM vesto.label_templates ORDER BY is_default DESC, created_at ASC")).rows;
 
         return { tenant, locations, eanPolicy, licenses, devices, counts, activeSupport, registers, templates };
       });
@@ -313,26 +321,26 @@ const server = http.createServer(async (req, res) => {
              pv.internal_ean13,
              COALESCE(vp.list_price_cents, 0)::int AS retail_price_cents,
              vp.sale_price_cents::int AS sale_price_cents,
-             (SELECT vb.barcode_value::text FROM public.variant_barcodes vb WHERE vb.tenant_id = pv.tenant_id AND vb.variant_id = pv.id LIMIT 1) AS supplier_alias_barcode,
+             (SELECT vb.barcode_value::text FROM vesto.variant_barcodes vb WHERE vb.tenant_id = pv.tenant_id AND vb.variant_id = pv.id LIMIT 1) AS supplier_alias_barcode,
              cp.is_published AS drestige_published,
              cp.sync_status AS drestige_status,
              cp.retry_count AS drestige_retries,
              cp.last_error AS drestige_error,
              COALESCE(
                (SELECT jsonb_object_agg(l.code::text, ib.on_hand_qty)
-                  FROM public.inventory_balances ib
-                  JOIN public.locations l ON l.tenant_id = ib.tenant_id AND l.id = ib.location_id
+                  FROM vesto.inventory_balances ib
+                  JOIN vesto.locations l ON l.tenant_id = ib.tenant_id AND l.id = ib.location_id
                  WHERE ib.tenant_id = pv.tenant_id AND ib.variant_id = pv.id),
                '{}'::jsonb
              ) AS stock_by_location
-           FROM public.product_variants pv
-           JOIN public.products p ON p.tenant_id = pv.tenant_id AND p.id = pv.product_id
-           JOIN public.brands b ON b.tenant_id = p.tenant_id AND b.id = p.brand_id
-           JOIN public.seasons s ON s.tenant_id = p.tenant_id AND s.id = p.season_id
-           LEFT JOIN public.variant_prices vp ON vp.tenant_id = pv.tenant_id AND vp.variant_id = pv.id
-           LEFT JOIN public.commerce_publications cp ON cp.tenant_id = pv.tenant_id AND cp.variant_id = pv.id
+           FROM vesto.product_variants pv
+           JOIN vesto.products p ON p.tenant_id = pv.tenant_id AND p.id = pv.product_id
+           JOIN vesto.brands b ON b.tenant_id = p.tenant_id AND b.id = p.brand_id
+           JOIN vesto.seasons s ON s.tenant_id = p.tenant_id AND s.id = p.season_id
+           LEFT JOIN vesto.variant_prices vp ON vp.tenant_id = pv.tenant_id AND vp.variant_id = pv.id
+           LEFT JOIN vesto.commerce_publications cp ON cp.tenant_id = pv.tenant_id AND cp.variant_id = pv.id
            WHERE ($1 = '' OR pv.model_code ILIKE '%' || $1 || '%' OR b.name ILIKE '%' || $1 || '%' OR pv.internal_ean13 LIKE '%' || $1 || '%' OR p.name ILIKE '%' || $1 || '%'
-                  OR EXISTS (SELECT 1 FROM public.variant_barcodes vb2 WHERE vb2.tenant_id = pv.tenant_id AND vb2.variant_id = pv.id AND vb2.barcode_value ILIKE '%' || $1 || '%'))
+                  OR EXISTS (SELECT 1 FROM vesto.variant_barcodes vb2 WHERE vb2.tenant_id = pv.tenant_id AND vb2.variant_id = pv.id AND vb2.barcode_value ILIKE '%' || $1 || '%'))
            ORDER BY pv.created_at DESC
            LIMIT $2`,
           [q, limit]
@@ -347,21 +355,21 @@ const server = http.createServer(async (req, res) => {
       const auth = extractAuthContext(req);
       const body = await readJsonBody(req);
       const created = await withRlsTransaction(auth, async (client) => {
-        const eanRes = await client.query("SELECT public.rpc_allocate_internal_ean13($1) AS ean", [auth.tenantId]);
+        const eanRes = await client.query("SELECT vesto.rpc_allocate_internal_ean13($1) AS ean", [auth.tenantId]);
         const internalEan13 = eanRes.rows[0].ean;
 
         const bRes = await client.query(
-          `INSERT INTO public.brands (tenant_id, code, name) VALUES ($1, $2, $3)
+          `INSERT INTO vesto.brands (tenant_id, code, name) VALUES ($1, $2, $3)
            ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
           [auth.tenantId, String(body.brand || "VITTO").toUpperCase(), body.brand || "Vittogroup"]
         );
         const sRes = await client.query(
-          `INSERT INTO public.seasons (tenant_id, code, name) VALUES ($1, $2, $2)
+          `INSERT INTO vesto.seasons (tenant_id, code, name) VALUES ($1, $2, $2)
            ON CONFLICT (tenant_id, code) DO UPDATE SET name = EXCLUDED.name RETURNING id`,
           [auth.tenantId, String(body.season || "A26").toUpperCase()]
         );
         const pRes = await client.query(
-          `INSERT INTO public.products (tenant_id, model_code, name, brand_id, season_id)
+          `INSERT INTO vesto.products (tenant_id, model_code, name, brand_id, season_id)
            VALUES ($1, $2, $3, $4, $5)
            ON CONFLICT (tenant_id, brand_id, season_id, model_code) DO UPDATE SET name = EXCLUDED.name
            RETURNING id`,
@@ -375,7 +383,7 @@ const server = http.createServer(async (req, res) => {
         );
 
         const vRes = await client.query(
-          `INSERT INTO public.product_variants (tenant_id, product_id, model_code, variant_code, color_label, size_code, internal_ean13)
+          `INSERT INTO vesto.product_variants (tenant_id, product_id, model_code, variant_code, color_label, size_code, internal_ean13)
            VALUES ($1, $2, $3, $4, $5, $6, $7)
            RETURNING *`,
           [
@@ -393,16 +401,16 @@ const server = http.createServer(async (req, res) => {
         if (body.supplier_barcode && String(body.supplier_barcode).trim().length >= 4) {
           const sb = String(body.supplier_barcode).trim();
           await client.query(
-            `INSERT INTO public.variant_barcodes (tenant_id, variant_id, barcode_value, barcode_format, source_label, is_primary_external)
+            `INSERT INTO vesto.variant_barcodes (tenant_id, variant_id, barcode_value, barcode_format, source_label, is_primary_external)
              VALUES ($1, $2, $3, $4, 'supplier_manual', true)`,
             [auth.tenantId, variant.id, sb, isValidEan13(sb) ? "EAN13" : "SUPPLIER_CUSTOM"]
           );
         }
 
-        const pl = (await client.query("SELECT id FROM public.price_lists WHERE tenant_id = $1 ORDER BY is_default_retail DESC LIMIT 1", [auth.tenantId])).rows[0];
+        const pl = (await client.query("SELECT id FROM vesto.price_lists WHERE tenant_id = $1 ORDER BY is_default_retail DESC LIMIT 1", [auth.tenantId])).rows[0];
         if (pl) {
           await client.query(
-            `INSERT INTO public.variant_prices (tenant_id, price_list_id, variant_id, list_price_cents)
+            `INSERT INTO vesto.variant_prices (tenant_id, price_list_id, variant_id, list_price_cents)
              VALUES ($1, $2, $3, $4)`,
             [auth.tenantId, pl.id, variant.id, Math.round(Number(body.price_eur || 250) * 100)]
           );
@@ -411,12 +419,12 @@ const server = http.createServer(async (req, res) => {
         if (body.initial_location_id && Number(body.initial_qty || 0) > 0) {
           const qty = Math.trunc(Number(body.initial_qty));
           await client.query(
-            `INSERT INTO public.inventory_balances (tenant_id, location_id, variant_id, on_hand_qty)
+            `INSERT INTO vesto.inventory_balances (tenant_id, location_id, variant_id, on_hand_qty)
              VALUES ($1, $2, $3, $4)`,
             [auth.tenantId, body.initial_location_id, variant.id, qty]
           );
           await client.query(
-            `INSERT INTO public.inventory_movements (
+            `INSERT INTO vesto.inventory_movements (
                tenant_id, location_id, variant_id, movement_type, qty_delta, balance_after,
                reference_type, idempotency_key, actor_user_id, device_id
              ) VALUES ($1, $2, $3, 'purchase_receipt', $4, $4, 'manual_intake', $5, $6, $7)`,
@@ -425,7 +433,7 @@ const server = http.createServer(async (req, res) => {
         }
 
         await client.query(
-          `INSERT INTO public.audit_logs (tenant_id, actor_user_id, device_id, module, action_code, entity_type, entity_id, after_json)
+          `INSERT INTO vesto.audit_logs (tenant_id, actor_user_id, device_id, module, action_code, entity_type, entity_id, after_json)
            VALUES ($1, $2, $3, 'variants', 'VARIANT_CREATED_WITH_IMMUTABLE_EAN13', 'product_variant', $4, $5::jsonb)`,
           [auth.tenantId, auth.userId, auth.deviceId, variant.id, JSON.stringify(variant)]
         );
@@ -440,7 +448,7 @@ const server = http.createServer(async (req, res) => {
       const newOwnerId = crypto.randomUUID();
       const result = await withRlsTransaction({ userId: newOwnerId }, async (client) => {
         const r = await client.query(
-          "SELECT public.rpc_complete_tenant_onboarding($1, $2, $3, $4, $5, $6, $7::public.tenant_plan, $8, $9, $10, $11::jsonb) AS out",
+          "SELECT vesto.rpc_complete_tenant_onboarding($1, $2, $3, $4, $5, $6, $7::vesto.tenant_plan, $8, $9, $10, $11::jsonb) AS out",
           [
             newOwnerId,
             body.owner_email,
@@ -493,7 +501,7 @@ const server = http.createServer(async (req, res) => {
       }
 
       const rows = await withRlsTransaction(auth, async (client) => {
-        const r = await client.query("SELECT * FROM public.rpc_resolve_barcode($1)", [barcode]);
+        const r = await client.query("SELECT * FROM vesto.rpc_resolve_barcode($1)", [barcode]);
         return r.rows;
       });
       if (rows.length === 0) return sendJson(res, 404, { error: `Nessuna variante trovata per barcode ${barcode}` });
@@ -529,7 +537,7 @@ const server = http.createServer(async (req, res) => {
 
       const txResult = await withRlsTransaction(auth, async (client) => {
         const r = await client.query(
-          "SELECT public.rpc_record_pos_transaction($1, $2, $3, $4, $5, $6::public.pos_tx_type, $7, false, now(), $8, $9, $10::jsonb) AS out",
+          "SELECT vesto.rpc_record_pos_transaction($1, $2, $3, $4, $5, $6::vesto.pos_tx_type, $7, false, now(), $8, $9, $10::jsonb) AS out",
           [
             auth.tenantId,
             body.location_id,
@@ -561,7 +569,7 @@ const server = http.createServer(async (req, res) => {
       await withRlsTransaction(auth, async (client) => {
         for (const item of pending) {
           const r = await client.query(
-            "SELECT public.rpc_record_pos_transaction($1, $2, $3, $4, $5, $6::public.pos_tx_type, $7, true, $8, NULL, NULL, $9::jsonb) AS out",
+            "SELECT vesto.rpc_record_pos_transaction($1, $2, $3, $4, $5, $6::vesto.pos_tx_type, $7, true, $8, NULL, NULL, $9::jsonb) AS out",
             [
               auth.tenantId,
               item.location_id,
@@ -598,12 +606,12 @@ const server = http.createServer(async (req, res) => {
                     'size_code', pv.size_code, 'internal_ean13', pv.internal_ean13, 'direction', tl.direction,
                     'qty', tl.qty, 'line_net_cents', tl.line_net_cents
                   ) ORDER BY tl.line_no)
-                   FROM public.pos_transaction_lines tl
-                   JOIN public.product_variants pv ON pv.tenant_id = tl.tenant_id AND pv.id = tl.variant_id
+                   FROM vesto.pos_transaction_lines tl
+                   JOIN vesto.product_variants pv ON pv.tenant_id = tl.tenant_id AND pv.id = tl.variant_id
                    WHERE tl.tenant_id = t.tenant_id AND tl.tx_id = t.id) AS lines
-             FROM public.pos_transactions t
-             JOIN public.locations l ON l.tenant_id = t.tenant_id AND l.id = t.location_id
-             LEFT JOIN public.profiles p ON p.user_id = t.cashier_user_id
+             FROM vesto.pos_transactions t
+             JOIN vesto.locations l ON l.tenant_id = t.tenant_id AND l.id = t.location_id
+             LEFT JOIN vesto.profiles p ON p.user_id = t.cashier_user_id
             ORDER BY t.occurred_at DESC
             LIMIT 40`
         );
@@ -617,7 +625,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       try {
         const voidedId = await withRlsTransaction(auth, async (client) => {
-          const r = await client.query("SELECT public.rpc_void_pos_transaction($1, $2, $3) AS vid", [
+          const r = await client.query("SELECT vesto.rpc_void_pos_transaction($1, $2, $3) AS vid", [
             auth.tenantId,
             body.tx_id,
             body.void_reason || "Annullo autorizzato da Vesto Gestione",
@@ -639,16 +647,16 @@ const server = http.createServer(async (req, res) => {
       const body = await readJsonBody(req);
       const { template, item } = await withRlsTransaction(auth, async (client) => {
         const tpl = body.custom_template ||
-          (await client.query("SELECT * FROM public.label_templates ORDER BY is_default DESC LIMIT 1")).rows[0];
+          (await client.query("SELECT * FROM vesto.label_templates ORDER BY is_default DESC LIMIT 1")).rows[0];
         const vr = (
           await client.query(
             `SELECT pv.*, b.name AS brand_name, s.code::text AS season_code, p.name AS product_name,
                     COALESCE(vp.list_price_cents, 0)::int AS retail_price_cents
-               FROM public.product_variants pv
-               JOIN public.products p ON p.tenant_id = pv.tenant_id AND p.id = pv.product_id
-               JOIN public.brands b ON b.tenant_id = p.tenant_id AND b.id = p.brand_id
-               JOIN public.seasons s ON s.tenant_id = p.tenant_id AND s.id = p.season_id
-               LEFT JOIN public.variant_prices vp ON vp.tenant_id = pv.tenant_id AND vp.variant_id = pv.id
+               FROM vesto.product_variants pv
+               JOIN vesto.products p ON p.tenant_id = pv.tenant_id AND p.id = pv.product_id
+               JOIN vesto.brands b ON b.tenant_id = p.tenant_id AND b.id = p.brand_id
+               JOIN vesto.seasons s ON s.tenant_id = p.tenant_id AND s.id = p.season_id
+               LEFT JOIN vesto.variant_prices vp ON vp.tenant_id = pv.tenant_id AND vp.variant_id = pv.id
               WHERE pv.id = $1`,
             [body.variant_id]
           )
@@ -701,10 +709,10 @@ const server = http.createServer(async (req, res) => {
         const vr = (
           await client.query(
             `SELECT pv.id AS variant_id, pv.product_id, pv.model_code, pv.color_label, p.name AS product_name, b.name AS brand_name, s.code::text AS season_code
-               FROM public.product_variants pv
-               JOIN public.products p ON p.tenant_id = pv.tenant_id AND p.id = pv.product_id
-               JOIN public.brands b ON b.tenant_id = p.tenant_id AND b.id = p.brand_id
-               JOIN public.seasons s ON s.tenant_id = p.tenant_id AND s.id = p.season_id
+               FROM vesto.product_variants pv
+               JOIN vesto.products p ON p.tenant_id = pv.tenant_id AND p.id = pv.product_id
+               JOIN vesto.brands b ON b.tenant_id = p.tenant_id AND b.id = p.brand_id
+               JOIN vesto.seasons s ON s.tenant_id = p.tenant_id AND s.id = p.season_id
               WHERE pv.id = $1`,
             [body.variant_id]
           )
@@ -716,7 +724,7 @@ const server = http.createServer(async (req, res) => {
         const sha = crypto.createHash("sha256").update(body.photo_note || assetFile).digest("hex");
 
         const mRes = await client.query(
-          `INSERT INTO public.media_assets (
+          `INSERT INTO vesto.media_assets (
              tenant_id, product_id, variant_id, cloud_storage_key, cdn_public_url,
              mime_type, byte_size, sha256_checksum, sort_order, is_primary,
              nas_archive_status, nas_archive_path
@@ -737,13 +745,13 @@ const server = http.createServer(async (req, res) => {
         const desc = `${vr.brand_name} ${vr.product_name} ${vr.color_label || ""} ${body.photo_note || ""}`;
         const vec = computeVisualFeatureVector768(desc);
         await client.query(
-          `INSERT INTO public.variant_visual_embeddings (tenant_id, product_id, variant_id, media_asset_id, embedding)
+          `INSERT INTO vesto.variant_visual_embeddings (tenant_id, product_id, variant_id, media_asset_id, embedding)
            VALUES ($1, $2, $3, $4, $5::vector(768))`,
           [auth.tenantId, vr.product_id, vr.variant_id, mRes.rows[0].id, vec]
         );
 
         await client.query(
-          `INSERT INTO public.audit_logs (tenant_id, actor_user_id, device_id, module, action_code, entity_type, entity_id, after_json)
+          `INSERT INTO vesto.audit_logs (tenant_id, actor_user_id, device_id, module, action_code, entity_type, entity_id, after_json)
            VALUES ($1, $2, $3, 'catalog', 'PALMARE_PHOTO_UPLOADED_CLOUD_NAS_QUEUED', 'media_asset', $4, $5::jsonb)`,
           [auth.tenantId, auth.userId, auth.deviceId, mRes.rows[0].id, JSON.stringify({ cloudKey, nasStatus: "pending" })]
         );
@@ -758,11 +766,11 @@ const server = http.createServer(async (req, res) => {
       const out = await withRlsTransaction(auth, async (client) => {
         const upd = await client.query(
           `WITH batch AS (
-             SELECT id FROM public.media_assets
+             SELECT id FROM vesto.media_assets
               WHERE tenant_id = $1 AND nas_archive_status = 'pending'
               LIMIT 50
            )
-           UPDATE public.media_assets m
+           UPDATE vesto.media_assets m
               SET nas_archive_status = 'synced',
                   nas_synced_at = clock_timestamp()
              FROM batch
@@ -785,7 +793,7 @@ const server = http.createServer(async (req, res) => {
         // Riporta un orologio indietro di 3 ore -> scatta immediatamente clock_tampered sia in Postgres sia in SQLite!
         const rolledBackClock = new Date(Date.now() - 3 * 3600 * 1000);
         const touch = await withRlsTransaction({ ...auth, deviceId: null }, async (client) => {
-          const r = await client.query("SELECT public.rpc_validate_device_clock_and_touch($1, $2, $3) AS out", [
+          const r = await client.query("SELECT vesto.rpc_validate_device_clock_and_touch($1, $2, $3) AS out", [
             auth.tenantId,
             targetDeviceId,
             rolledBackClock.toISOString(),
@@ -799,12 +807,12 @@ const server = http.createServer(async (req, res) => {
       if (body.action === "revoke_device") {
         const out = await withRlsTransaction({ ...auth, deviceId: null }, async (client) => {
           await client.query(
-            `UPDATE public.devices SET status = 'revoked', revoked_at = clock_timestamp(), revoked_by_user_id = $3, revoked_reason = $4
+            `UPDATE vesto.devices SET status = 'revoked', revoked_at = clock_timestamp(), revoked_by_user_id = $3, revoked_reason = $4
               WHERE tenant_id = $1 AND id = $2`,
             [auth.tenantId, targetDeviceId, auth.userId, body.reason || "Revoca amministrativa immediata"]
           );
           await client.query(
-            `INSERT INTO public.audit_logs (tenant_id, actor_user_id, module, action_code, entity_type, entity_id, after_json)
+            `INSERT INTO vesto.audit_logs (tenant_id, actor_user_id, module, action_code, entity_type, entity_id, after_json)
              VALUES ($1, $2, 'licensing', 'DEVICE_REVOKED_IMMEDIATELY', 'device', $3, '{"status":"revoked"}'::jsonb)`,
             [auth.tenantId, auth.userId, targetDeviceId]
           );
@@ -816,7 +824,7 @@ const server = http.createServer(async (req, res) => {
       if (body.action === "restore_and_renew_rolling_lease") {
         const out = await withRlsTransaction({ ...auth, deviceId: null }, async (client) => {
           const dRes = await client.query(
-            `UPDATE public.devices
+            `UPDATE vesto.devices
                 SET status = 'active',
                     revoked_at = NULL,
                     clock_tampered_detected_at = NULL,
@@ -826,7 +834,7 @@ const server = http.createServer(async (req, res) => {
             [auth.tenantId, targetDeviceId]
           );
           const dev = dRes.rows[0];
-          const lic = (await client.query("SELECT * FROM public.licenses WHERE tenant_id = $1 AND id = $2", [auth.tenantId, dev.license_id])).rows[0];
+          const lic = (await client.query("SELECT * FROM vesto.licenses WHERE tenant_id = $1 AND id = $2", [auth.tenantId, dev.license_id])).rows[0];
           const signed = signRollingDeviceLease({
             tenantId: auth.tenantId,
             licenseId: lic.id,
@@ -837,7 +845,7 @@ const server = http.createServer(async (req, res) => {
             offlineGraceHours: lic.offline_grace_hours,
           });
           await client.query(
-            `INSERT INTO public.device_leases (
+            `INSERT INTO vesto.device_leases (
                tenant_id, device_id, license_id, lease_nonce, issued_server_time, online_renew_after,
                offline_grace_until, last_seen_server_time, canonical_payload_json, server_signature_ed25519
              ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10)`,
@@ -856,7 +864,7 @@ const server = http.createServer(async (req, res) => {
           );
           getDeviceSqlite(dev.id).saveSignedLease(dev.id, signed);
           await client.query(
-            `INSERT INTO public.audit_logs (tenant_id, actor_user_id, module, action_code, entity_type, entity_id, after_json)
+            `INSERT INTO vesto.audit_logs (tenant_id, actor_user_id, module, action_code, entity_type, entity_id, after_json)
              VALUES ($1, $2, 'licensing', 'ROLLING_LEASE_RENEWED_ED25519', 'device', $3, $4::jsonb)`,
             [auth.tenantId, auth.userId, dev.id, JSON.stringify({ offline_grace_until: signed.payload.offline_grace_until })]
           );
@@ -914,8 +922,8 @@ const server = http.createServer(async (req, res) => {
       const rows = await withRlsTransaction(auth, async (client) => {
         const r = await client.query(
           `SELECT q.*, s.source_primary_key, s.logical_variant_key, s.raw_xml_json
-             FROM public.atelier_quarantine_records q
-             JOIN public.atelier_staging_records s ON s.tenant_id = q.tenant_id AND s.id = q.staging_record_id
+             FROM vesto.atelier_quarantine_records q
+             JOIN vesto.atelier_staging_records s ON s.tenant_id = q.tenant_id AND s.id = q.staging_record_id
             ORDER BY q.created_at ASC`
         );
         return r.rows;
@@ -928,8 +936,8 @@ const server = http.createServer(async (req, res) => {
       const rows = await withRlsTransaction(auth, async (client) => {
         const r = await client.query(
           `SELECT a.*, p.email AS actor_email
-             FROM public.audit_logs a
-             LEFT JOIN public.profiles p ON p.user_id = a.actor_user_id
+             FROM vesto.audit_logs a
+             LEFT JOIN vesto.profiles p ON p.user_id = a.actor_user_id
             ORDER BY a.created_at DESC
             LIMIT 60`
         );

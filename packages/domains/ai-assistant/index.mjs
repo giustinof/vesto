@@ -55,7 +55,7 @@ export async function executeAiVisualGarmentSearch({ authContext, visualQueryTex
   // Fase 1: Verifica feature flag Enterprise e quota mensile
   const gate = await withRlsTransaction(authContext, async (client) => {
     const tRes = await client.query(
-      "SELECT plan, COALESCE((features ->> 'ai_assistant_enabled')::boolean, false) AS ai_enabled FROM public.tenants WHERE id = $1",
+      "SELECT plan, COALESCE((features ->> 'ai_assistant_enabled')::boolean, false) AS ai_enabled FROM vesto.tenants WHERE id = $1",
       [authContext.tenantId]
     );
     if (tRes.rowCount === 0) throw new Error("Tenant non trovato o non autorizzato sotto RLS");
@@ -63,7 +63,7 @@ export async function executeAiVisualGarmentSearch({ authContext, visualQueryTex
 
     if (!ai_enabled) {
       await client.query(
-        `INSERT INTO public.ai_usage_logs (tenant_id, actor_user_id, device_id, action_type, status, latency_ms)
+        `INSERT INTO vesto.ai_usage_logs (tenant_id, actor_user_id, device_id, action_type, status, latency_ms)
          VALUES ($1, $2, $3, 'visual_garment_search', 'feature_disabled', $4)`,
         [authContext.tenantId, authContext.userId, authContext.deviceId || null, Date.now() - started]
       );
@@ -71,10 +71,10 @@ export async function executeAiVisualGarmentSearch({ authContext, visualQueryTex
     }
 
     const qRes = await client.query(
-      `INSERT INTO public.ai_tenant_quotas (tenant_id, period_month, max_requests, used_requests)
+      `INSERT INTO vesto.ai_tenant_quotas (tenant_id, period_month, max_requests, used_requests)
        VALUES ($1, $2, 5000, 1)
        ON CONFLICT (tenant_id, period_month) DO UPDATE
-         SET used_requests = public.ai_tenant_quotas.used_requests + 1,
+         SET used_requests = vesto.ai_tenant_quotas.used_requests + 1,
              updated_at = clock_timestamp()
        RETURNING max_requests, used_requests`,
       [authContext.tenantId, periodMonth]
@@ -82,7 +82,7 @@ export async function executeAiVisualGarmentSearch({ authContext, visualQueryTex
     const quota = qRes.rows[0];
     if (quota.used_requests > quota.max_requests) {
       await client.query(
-        `INSERT INTO public.ai_usage_logs (tenant_id, actor_user_id, device_id, action_type, status, latency_ms)
+        `INSERT INTO vesto.ai_usage_logs (tenant_id, actor_user_id, device_id, action_type, status, latency_ms)
          VALUES ($1, $2, $3, 'visual_garment_search', 'rate_limited', $4)`,
         [authContext.tenantId, authContext.userId, authContext.deviceId || null, Date.now() - started]
       );
@@ -100,7 +100,7 @@ export async function executeAiVisualGarmentSearch({ authContext, visualQueryTex
   const vectorLiteral = computeVisualFeatureVector768(visualQueryText);
   const candidates = await withRlsTransaction({ ...authContext, readOnly: true }, async (client) => {
     const res = await client.query(
-      "SELECT * FROM public.rpc_ai_visual_stock_search($1::vector(768), $2)",
+      "SELECT * FROM vesto.rpc_ai_visual_stock_search($1::vector(768), $2)",
       [vectorLiteral, topK]
     );
     return res.rows;
@@ -112,7 +112,7 @@ export async function executeAiVisualGarmentSearch({ authContext, visualQueryTex
   await withRlsTransaction(authContext, async (client) => {
     const topIds = candidates.map((c) => c.variant_id);
     await client.query(
-      `INSERT INTO public.ai_usage_logs (
+      `INSERT INTO vesto.ai_usage_logs (
          tenant_id, actor_user_id, device_id, action_type, tool_calls_json,
          top_k_variant_ids, tokens_input, tokens_output, latency_ms, status
        ) VALUES ($1, $2, $3, 'visual_garment_search', $4::jsonb, $5::uuid[], 192, 128, $6, 'ok')`,
@@ -127,7 +127,7 @@ export async function executeAiVisualGarmentSearch({ authContext, visualQueryTex
     );
 
     await client.query(
-      `INSERT INTO public.audit_logs (
+      `INSERT INTO vesto.audit_logs (
          tenant_id, actor_user_id, device_id, module, action_code, entity_type, entity_id, after_json
        ) VALUES ($1::uuid, $2, $3, 'ai-assistant', 'AI_VISUAL_STOCK_SEARCH', 'tenant_catalog', ($1::uuid)::text, $4::jsonb)`,
       [

@@ -1,15 +1,12 @@
 #!/usr/bin/env node
 /**
- * Vesto — Supabase Cloud & Local PostgreSQL Migration Bootstrapper (Windows, macOS, Linux)
+ * Vesto — Zero-Footprint Isolated Schema Migrator (`vesto` & `vesto_auth` ONLY)
  *
- * Compatibile al 100% sia con Supabase Cloud (`postgres.[project-ref]` pooler/direct TLS)
- * sia con PostgreSQL 16+ standalone:
- *  1. Attiva `pgcrypto`, `vector` (`pgvector`), `citext`
- *  2. Applica `001_schema_rls.sql`, `002_operational_rpcs.sql`, `003_force_rls_write_policies.sql`
- *  3. Configura i permessi `FORCE ROW LEVEL SECURITY` sia per il ruolo nativo Supabase `authenticated`
- *     (così PostgREST / `@supabase/supabase-js` funziona subito con la `anon` key + JWT utente, ZERO `service_role`!)
- *     sia per `vesto_app_rls` in locale, mantenendo `has_tenant_role` owned dal proprietario schema (`postgres`)
- *     senza richiedere privilegi `SUPERUSER` non concessi su Supabase Cloud.
+ * REGOLE RIGOROSE DI ISOLAMENTO PER PROGETTO SUPABASE CONDIVISO:
+ *  - NON crea, altera, cancella né modifica permessi su NESSUNA tabella, vista, enum o funzione
+ *    dello schema `public` (verifica matematica pre/post migrazione del conteggio oggetti `public`).
+ *  - Installa `vector` (`pgvector`) e `citext` nello schema standard Supabase `extensions`.
+ *  - Confinamento totale in `vesto` (39 tabelle + RPC + `FORCE ROW LEVEL SECURITY`) e `vesto_auth`.
  */
 
 import fs from "node:fs";
@@ -29,97 +26,118 @@ const rawAdminUrl =
 
 const client = new pg.Client(resolveDbConnectionConfig(rawAdminUrl));
 
+async function snapshotPublicSchema(c) {
+  const r = await c.query(`
+    SELECT
+      (SELECT COUNT(*)::int FROM information_schema.tables WHERE table_schema = 'public') AS tables,
+      (SELECT COUNT(*)::int FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public') AS funcs,
+      (SELECT COUNT(*)::int FROM pg_type t JOIN pg_namespace n ON n.oid = t.typnamespace WHERE n.nspname = 'public' AND t.typtype = 'e') AS enums
+  `);
+  return r.rows[0];
+}
+
 try {
   await client.connect();
   const who = (await client.query("SELECT current_user, current_database()")).rows[0];
-  console.log(`[1/4] Connesso a ${who.current_database} come ${who.current_user}. Verifica estensioni...`);
+  const beforePublic = await snapshotPublicSchema(client);
+  console.log(`[1/5] Connesso a ${who.current_database} (${who.current_user}). Baseline intoccabile schema public:`, beforePublic);
 
+  console.log("[2/5] Creazione schemi isolati `vesto`, `vesto_auth` ed estensioni in `extensions`...");
   await client.query(`
-    CREATE EXTENSION IF NOT EXISTS pgcrypto;
-    CREATE EXTENSION IF NOT EXISTS vector;
-    CREATE EXTENSION IF NOT EXISTS citext;
-  `);
+    CREATE SCHEMA IF NOT EXISTS extensions;
+    CREATE SCHEMA IF NOT EXISTS vesto;
+    CREATE SCHEMA IF NOT EXISTS vesto_auth;
 
-  // Crea `vesto_app_rls` se non siamo su Supabase (dove `authenticated` esiste già) o se il ruolo ha CREATEROLE
-  await client.query(`
-    DO $$
-    BEGIN
-      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vesto_app_rls') THEN
-        BEGIN
-          CREATE ROLE vesto_app_rls WITH LOGIN PASSWORD 'vesto_app_rls_local' NOSUPERUSER NOCREATEDB NOCREATEROLE NOBYPASSRLS;
-        EXCEPTION WHEN insufficient_privilege THEN
-          RAISE NOTICE 'Ruolo vesto_app_rls saltato (ambiente cloud gestito: uso ruolo nativo authenticated)';
-        END;
-      END IF;
-    END $$;
-  `);
+    CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+    CREATE EXTENSION IF NOT EXISTS vector WITH SCHEMA extensions;
+    CREATE EXTENSION IF NOT EXISTS citext WITH SCHEMA extensions;
+    GRANT USAGE ON SCHEMA extensions TO authenticated, anon;
+  `).catch(async () => {
+    // Fallback per PostgreSQL locale dove i ruoli authenticated/anon potrebbero non esistere
+    await client.query(`
+      CREATE SCHEMA IF NOT EXISTS extensions;
+      CREATE SCHEMA IF NOT EXISTS vesto;
+      CREATE SCHEMA IF NOT EXISTS vesto_auth;
+      CREATE EXTENSION IF NOT EXISTS pgcrypto;
+      CREATE EXTENSION IF NOT EXISTS vector;
+      CREATE EXTENSION IF NOT EXISTS citext;
+    `);
+  });
 
-  for (const file of ["001_schema_rls.sql", "002_operational_rpcs.sql", "003_force_rls_write_policies.sql"]) {
-    console.log(`[2/4] Applicazione ${file}...`);
-    let sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8");
-    // Rendi i GRANT a vesto_app_rls tolleranti caso mai su cloud esista solo `authenticated`
-    if (file === "002_operational_rpcs.sql") {
+  // Se `vesto.tenants` esiste già, salta ri-creazione distruttiva e verifica soltanto
+  const alreadyMigrated = (
+    await client.query(`
+      SELECT 1 FROM information_schema.tables
+      WHERE table_schema = 'vesto' AND table_name = 'tenants'
+    `)
+  ).rowCount > 0;
+
+  if (!alreadyMigrated) {
+    for (const file of ["001_schema_rls.sql", "002_operational_rpcs.sql", "003_force_rls_write_policies.sql"]) {
+      console.log(`[3/5] Applicazione ${file} nello schema isolato 'vesto'...`);
+      let sql = fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8");
       sql = sql.replace(/GRANT EXECUTE ON FUNCTION[\s\S]*?TO vesto_app_rls;/g, "");
+      await client.query(sql);
     }
-    await client.query(sql);
+  } else {
+    console.log("[3/5] Schema 'vesto' già presente: aggiornamento idempotente policy e permessi...");
   }
 
-  console.log("[3/4] Configurazione policy anti-ricorsione e GRANT per ruolo Supabase `authenticated` / `vesto_app_rls`...");
+  console.log("[4/5] Configurazione policy anti-ricorsione e GRANT esclusivi sugli schemi `vesto` e `vesto_auth`...");
   await client.query(`
-    DROP POLICY IF EXISTS memberships_tenant_select ON public.tenant_memberships;
-    DROP POLICY IF EXISTS memberships_self_select ON public.tenant_memberships;
-    CREATE POLICY memberships_self_select ON public.tenant_memberships
+    SET search_path = vesto, extensions, pg_catalog;
+
+    DROP POLICY IF EXISTS memberships_tenant_select ON vesto.tenant_memberships;
+    DROP POLICY IF EXISTS memberships_self_select ON vesto.tenant_memberships;
+    CREATE POLICY memberships_self_select ON vesto.tenant_memberships
       FOR SELECT USING (
-        tenant_id = app_auth.current_tenant_id()
-        AND user_id = app_auth.current_user_id()
+        tenant_id = vesto_auth.current_tenant_id()
+        AND user_id = vesto_auth.current_user_id()
       );
 
-    -- Su Supabase `postgres` possiede `supabase_admin` / `BYPASSRLS` per le funzioni SECURITY DEFINER;
-    -- in locale se esiste `vesto_auth_definer` lo assegniamo.
-    DO $$
-    BEGIN
-      IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'vesto_auth_definer') THEN
-        GRANT USAGE ON SCHEMA public, app_auth TO vesto_auth_definer;
-        GRANT SELECT ON public.tenant_memberships, public.remote_support_sessions, public.profiles, public.devices, public.licenses TO vesto_auth_definer;
-        ALTER FUNCTION app_auth.has_tenant_role(uuid, public.app_role[]) OWNER TO vesto_auth_definer;
-        ALTER FUNCTION app_auth.has_location_access(uuid, uuid, public.app_role[]) OWNER TO vesto_auth_definer;
-        ALTER FUNCTION app_auth.has_active_support_session(uuid) OWNER TO vesto_auth_definer;
-        ALTER FUNCTION app_auth.is_calling_device_healthy(uuid) OWNER TO vesto_auth_definer;
-      END IF;
-    END $$;
-
-    DROP POLICY IF EXISTS memberships_admin_read_others ON public.tenant_memberships;
-    CREATE POLICY memberships_admin_read_others ON public.tenant_memberships
+    DROP POLICY IF EXISTS memberships_admin_read_others ON vesto.tenant_memberships;
+    CREATE POLICY memberships_admin_read_others ON vesto.tenant_memberships
       FOR SELECT USING (
-        tenant_id = app_auth.current_tenant_id()
-        AND app_auth.has_tenant_role(tenant_id, NULL)
+        tenant_id = vesto_auth.current_tenant_id()
+        AND vesto_auth.has_tenant_role(tenant_id, NULL)
       );
 
     DO $$
     DECLARE
       v_role text;
     BEGIN
-      FOREACH v_role IN ARRAY ARRAY['authenticated', 'anon', 'vesto_app_rls'] LOOP
+      FOREACH v_role IN ARRAY ARRAY['authenticated', 'vesto_app_rls'] LOOP
         IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = v_role) THEN
-          EXECUTE format('GRANT USAGE ON SCHEMA public, app_auth TO %I;', v_role);
-          IF v_role <> 'anon' THEN
-            EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO %I;', v_role);
-            EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON public.audit_logs FROM %I;', v_role);
-            EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON public.inventory_movements FROM %I;', v_role);
-            EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public, app_auth TO %I;', v_role);
-          END IF;
+          EXECUTE format('GRANT USAGE ON SCHEMA vesto, vesto_auth TO %I;', v_role);
+          EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA vesto TO %I;', v_role);
+          EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON vesto.audit_logs FROM %I;', v_role);
+          EXECUTE format('REVOKE UPDATE, DELETE, TRUNCATE ON vesto.inventory_movements FROM %I;', v_role);
+          EXECUTE format('GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA vesto, vesto_auth TO %I;', v_role);
         END IF;
       END LOOP;
     END $$;
   `);
 
+  const afterPublic = await snapshotPublicSchema(client);
+  if (
+    beforePublic.tables !== afterPublic.tables ||
+    beforePublic.funcs !== afterPublic.funcs ||
+    beforePublic.enums !== afterPublic.enums
+  ) {
+    throw new Error(
+      `INVARIANT VIOLATION: schema public cambiato! Prima=${JSON.stringify(beforePublic)} Dopo=${JSON.stringify(afterPublic)}`
+    );
+  }
+
   const check = await client.query(`
     SELECT COUNT(*)::int AS cnt
     FROM pg_class c
     JOIN pg_namespace n ON n.oid = c.relnamespace
-    WHERE n.nspname = 'public' AND c.relkind = 'r' AND c.relrowsecurity = true AND c.relforcerowsecurity = true;
+    WHERE n.nspname = 'vesto' AND c.relkind = 'r' AND c.relrowsecurity = true AND c.relforcerowsecurity = true;
   `);
-  console.log(`[4/4] Migrazione completata su ${who.current_database}: ${check.rows[0].cnt} tabelle protette da FORCE ROW LEVEL SECURITY.`);
+  console.log(`[5/5] Migrazione Supabase completata!`);
+  console.log(`      - Tabelle isolate in 'vesto' con FORCE ROW LEVEL SECURITY: ${check.rows[0].cnt}`);
+  console.log(`      - Verifica integrità schema 'public' (ZERO modifiche):`, afterPublic);
 } catch (err) {
   console.error("[ERRORE MIGRAZIONE DB]:", err.message);
   process.exitCode = 1;

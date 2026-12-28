@@ -14,13 +14,13 @@ export async function recordDeviceHeartbeat(authContext, payload) {
     const skewMs = clientClock.getTime() - serverNow.getTime();
 
     const clockCheck = await client.query(
-      "SELECT public.rpc_validate_device_clock_and_touch($1, $2, $3) AS touch",
+      "SELECT vesto.rpc_validate_device_clock_and_touch($1, $2, $3) AS touch",
       [authContext.tenantId, authContext.deviceId, clientClock.toISOString()]
     );
     const touchResult = clockCheck.rows[0].touch;
 
     const hb = await client.query(
-      `INSERT INTO public.device_heartbeats (
+      `INSERT INTO vesto.device_heartbeats (
          tenant_id, device_id, app_version, build_commit, network_online, sync_state,
          sqlite_outbox_pending_count, sqlite_oldest_pending_at, scanner_status, printer_status,
          client_clock_utc, clock_skew_ms, telemetry_meta_json
@@ -61,7 +61,7 @@ export async function createSanitizedSupportBundle(authContext, rawDiagnosticCon
 
   const row = await withRlsTransaction(authContext, async (client) => {
     const ins = await client.query(
-      `INSERT INTO public.diagnostic_bundles (
+      `INSERT INTO vesto.diagnostic_bundles (
          tenant_id, device_id, created_by_user_id, storage_path, sha256_checksum, byte_size, redaction_report_json
        ) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)
        RETURNING id, created_at, expires_at`,
@@ -77,7 +77,7 @@ export async function createSanitizedSupportBundle(authContext, rawDiagnosticCon
     );
 
     await client.query(
-      `INSERT INTO public.audit_logs (
+      `INSERT INTO vesto.audit_logs (
          tenant_id, actor_user_id, device_id, module, action_code, entity_type, entity_id, after_json
        ) VALUES ($1, $2, $3, 'remote-support', 'SUPPORT_BUNDLE_GENERATED', 'diagnostic_bundle', $4, $5::jsonb)`,
       [
@@ -114,7 +114,7 @@ export async function issueOptInSupportOtp(authContext, { ttlMinutes = 15, scope
 
   const session = await withRlsTransaction(authContext, async (client) => {
     const res = await client.query(
-      `INSERT INTO public.remote_support_sessions (
+      `INSERT INTO vesto.remote_support_sessions (
          tenant_id, location_id, device_id, requested_by_user_id, otp_code_sha256, scope, status, expires_at
        ) VALUES ($1, $2, $3, $4, $5, $6, 'pending', now() + make_interval(mins => $7))
        RETURNING id, scope, status, created_at, expires_at`,
@@ -130,7 +130,7 @@ export async function issueOptInSupportOtp(authContext, { ttlMinutes = 15, scope
     );
 
     await client.query(
-      `INSERT INTO public.audit_logs (
+      `INSERT INTO vesto.audit_logs (
          tenant_id, actor_user_id, device_id, module, action_code, entity_type, entity_id, after_json
        ) VALUES ($1, $2, $3, 'remote-support', 'REMOTE_SUPPORT_OTP_ISSUED', 'remote_support_session', $4, $5::jsonb)`,
       [
@@ -157,7 +157,7 @@ export async function issueOptInSupportOtp(authContext, { ttlMinutes = 15, scope
 export async function terminateRemoteSupportSession(authContext, sessionId, reason = "Terminata dal negozio (Kill-Switch)") {
   return withRlsTransaction(authContext, async (client) => {
     const res = await client.query(
-      `UPDATE public.remote_support_sessions
+      `UPDATE vesto.remote_support_sessions
           SET status = 'revoked',
               ended_at = clock_timestamp(),
               termination_reason = $3
@@ -168,7 +168,7 @@ export async function terminateRemoteSupportSession(authContext, sessionId, reas
     if (res.rowCount === 0) throw new Error("Sessione di supporto non trovata");
 
     await client.query(
-      `INSERT INTO public.audit_logs (
+      `INSERT INTO vesto.audit_logs (
          tenant_id, actor_user_id, device_id, module, action_code, entity_type, entity_id, after_json
        ) VALUES ($1, $2, $3, 'remote-support', 'REMOTE_SUPPORT_TERMINATED', 'remote_support_session', $4, $5::jsonb)`,
       [

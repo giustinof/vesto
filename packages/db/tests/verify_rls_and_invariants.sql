@@ -10,6 +10,7 @@
 -- ============================================================================
 
 BEGIN;
+SET LOCAL search_path = vesto, extensions, pg_catalog;
 
 DO $$
 DECLARE
@@ -42,7 +43,7 @@ BEGIN
     PERFORM set_config('request.jwt.claims', '{}', true);
     PERFORM set_config('app.current_tenant_id', '', true);
 
-    v_t1_out := public.rpc_complete_tenant_onboarding(
+    v_t1_out := vesto.rpc_complete_tenant_onboarding(
         v_u1, 'owner@tenant-a.it', 'Owner Tenant A', 'test-tenant-a', 'Tenant A Srl', 'Tenant A',
         'enterprise', '240', 100, 72,
         '[{"code":"BAR","name":"Baricentro","location_type":"warehouse","serves_ecommerce":true},{"code":"VTB","name":"Boutique Bari","location_type":"store","serves_ecommerce":true}]'::jsonb
@@ -53,21 +54,21 @@ BEGIN
 
     -- Cashier user registers their own profile, then Tenant A owner adds cashier membership
     PERFORM set_config('request.jwt.claim.sub', v_u1_cashier::text, true);
-    INSERT INTO public.profiles (user_id, email, full_name)
+    INSERT INTO vesto.profiles (user_id, email, full_name)
     VALUES (v_u1_cashier, 'cassa@tenant-a.it', 'Cassiere Bari');
 
     PERFORM set_config('request.jwt.claim.sub', v_u1::text, true);
     PERFORM set_config('request.jwt.claims', jsonb_build_object('app_metadata', jsonb_build_object('active_tenant_id', v_t1))::text, true);
-    INSERT INTO public.tenant_memberships (tenant_id, user_id, role, all_locations, allowed_location_ids)
+    INSERT INTO vesto.tenant_memberships (tenant_id, user_id, role, all_locations, allowed_location_ids)
     VALUES (v_t1, v_u1_cashier, 'cashier', false, ARRAY[v_store1]);
 
-    SELECT id INTO v_reg1 FROM public.pos_registers WHERE tenant_id = v_t1 AND location_id = v_store1 LIMIT 1;
+    SELECT id INTO v_reg1 FROM vesto.pos_registers WHERE tenant_id = v_t1 AND location_id = v_store1 LIMIT 1;
 
-    INSERT INTO public.devices (tenant_id, license_id, assigned_location_id, device_label, app_type, os_platform, device_public_key_ed25519, hardware_binding_hash)
+    INSERT INTO vesto.devices (tenant_id, license_id, assigned_location_id, device_label, app_type, os_platform, device_public_key_ed25519, hardware_binding_hash)
     VALUES (v_t1, v_lic1, v_store1, 'Cassa Bari 01', 'vesto_cassa', 'windows', 'pubkey_cassa_test_1', 'hw_hash_1')
     RETURNING id INTO v_dev_cassa;
 
-    INSERT INTO public.devices (tenant_id, license_id, assigned_location_id, device_label, app_type, os_platform, device_public_key_ed25519, hardware_binding_hash)
+    INSERT INTO vesto.devices (tenant_id, license_id, assigned_location_id, device_label, app_type, os_platform, device_public_key_ed25519, hardware_binding_hash)
     VALUES (v_t1, v_lic1, v_store1, 'Gestione Bari 01', 'vesto_gestione', 'macos', 'pubkey_gest_test_1', 'hw_hash_2')
     RETURNING id INTO v_dev_gestione;
 
@@ -76,7 +77,7 @@ BEGIN
     PERFORM set_config('request.jwt.claims', '{}', true);
     PERFORM set_config('app.current_tenant_id', '', true);
 
-    v_t2_out := public.rpc_complete_tenant_onboarding(
+    v_t2_out := vesto.rpc_complete_tenant_onboarding(
         v_u2, 'owner@tenant-b.it', 'Owner Tenant B', 'test-tenant-b', 'Tenant B Srl', 'Tenant B',
         'standard', '215', 0, 48,
         '[{"code":"MIL","name":"Boutique Milano","location_type":"store","serves_ecommerce":false}]'::jsonb
@@ -90,28 +91,28 @@ BEGIN
     PERFORM set_config('request.headers', jsonb_build_object('x-vesto-device-id', v_dev_gestione)::text, true);
 
     -- Verify Tenant A cannot see Tenant B
-    SELECT COUNT(*) INTO v_cnt FROM public.tenants;
+    SELECT COUNT(*) INTO v_cnt FROM vesto.tenants;
     IF v_cnt <> 1 THEN
         RAISE EXCEPTION 'RLS FAILURE: expected 1 visible tenant, got %', v_cnt;
     END IF;
 
     -- Allocate immutable EAN-13 with prefix 240
-    v_ean1 := public.rpc_allocate_internal_ean13(v_t1);
-    IF NOT public.is_valid_ean13(v_ean1) OR left(v_ean1, 3) <> '240' THEN
+    v_ean1 := vesto.rpc_allocate_internal_ean13(v_t1);
+    IF NOT vesto.is_valid_ean13(v_ean1) OR left(v_ean1, 3) <> '240' THEN
         RAISE EXCEPTION 'EAN-13 allocation failure: %', v_ean1;
     END IF;
 
-    INSERT INTO public.brands (tenant_id, code, name) VALUES (v_t1, 'MISSONI', 'Missoni') RETURNING id INTO v_brand1;
-    INSERT INTO public.seasons (tenant_id, code, name) VALUES (v_t1, 'E26', 'Estate 2026') RETURNING id INTO v_season1;
-    INSERT INTO public.products (tenant_id, model_code, name, brand_id, season_id)
+    INSERT INTO vesto.brands (tenant_id, code, name) VALUES (v_t1, 'MISSONI', 'Missoni') RETURNING id INTO v_brand1;
+    INSERT INTO vesto.seasons (tenant_id, code, name) VALUES (v_t1, 'E26', 'Estate 2026') RETURNING id INTO v_season1;
+    INSERT INTO vesto.products (tenant_id, model_code, name, brand_id, season_id)
     VALUES (v_t1, 'DS25SG1', 'Abito Lungo Zigzag', v_brand1, v_season1) RETURNING id INTO v_prod1;
 
-    INSERT INTO public.product_variants (tenant_id, product_id, model_code, variant_code, color_label, size_code, internal_ean13)
+    INSERT INTO vesto.product_variants (tenant_id, product_id, model_code, variant_code, color_label, size_code, internal_ean13)
     VALUES (v_t1, v_prod1, 'DS25SG1', '93911', 'Nero', '42', v_ean1) RETURNING id INTO v_var1;
 
     -- Test EAN-13 immutability trigger (MUST fail)
     BEGIN
-        UPDATE public.product_variants SET internal_ean13 = public.compute_ean13_check_digit('240999999999') WHERE id = v_var1;
+        UPDATE vesto.product_variants SET internal_ean13 = vesto.compute_ean13_check_digit('240999999999') WHERE id = v_var1;
         RAISE EXCEPTION 'IMMUTABILITY FAILURE: internal_ean13 update should have failed';
     EXCEPTION WHEN object_not_in_prerequisite_state THEN
         NULL; -- Expected 55000 error!
@@ -119,7 +120,7 @@ BEGIN
 
     -- Test Audit Log append-only (DELETE MUST fail)
     BEGIN
-        DELETE FROM public.audit_logs WHERE tenant_id = v_t1;
+        DELETE FROM vesto.audit_logs WHERE tenant_id = v_t1;
         RAISE EXCEPTION 'AUDIT FAILURE: delete on audit_logs should have failed';
     EXCEPTION WHEN insufficient_privilege OR object_not_in_prerequisite_state THEN
         NULL; -- Expected!
@@ -129,7 +130,7 @@ BEGIN
     PERFORM set_config('request.jwt.claim.sub', v_u1_cashier::text, true);
     PERFORM set_config('request.headers', jsonb_build_object('x-vesto-device-id', v_dev_cassa)::text, true);
 
-    v_tx_out := public.rpc_record_pos_transaction(
+    v_tx_out := vesto.rpc_record_pos_transaction(
         v_t1, v_store1, v_reg1, v_dev_cassa, gen_random_uuid(), 'sale', 'card', false, now(), NULL, NULL,
         jsonb_build_array(jsonb_build_object(
             'variant_id', v_var1, 'scanned_barcode', v_ean1, 'direction', -1, 'qty', 1, 'unit_price_cents', 119000, 'discount_cents', 0
@@ -139,7 +140,7 @@ BEGIN
 
     -- Cashier MUST NOT be able to void a POS transaction (blocked by BOTH FORCE RLS FOR UPDATE policy and RBAC check)!
     BEGIN
-        PERFORM public.rpc_void_pos_transaction(v_t1, v_tx_id, 'Tentativo annullo da cassa');
+        PERFORM vesto.rpc_void_pos_transaction(v_t1, v_tx_id, 'Tentativo annullo da cassa');
         RAISE EXCEPTION 'RBAC FAILURE: cashier should not be allowed to void POS transaction';
     EXCEPTION WHEN insufficient_privilege OR no_data_found THEN
         NULL; -- Expected: FORCE RLS hides pos_transactions FOR UPDATE from cashier!
@@ -148,22 +149,22 @@ BEGIN
     -- Switch back to Owner on Vesto Gestione -> void MUST succeed and restore stock to 0
     PERFORM set_config('request.jwt.claim.sub', v_u1::text, true);
     PERFORM set_config('request.headers', jsonb_build_object('x-vesto-device-id', v_dev_gestione)::text, true);
-    PERFORM public.rpc_void_pos_transaction(v_t1, v_tx_id, 'Errore battitura taglia verificato da direzione');
+    PERFORM vesto.rpc_void_pos_transaction(v_t1, v_tx_id, 'Errore battitura taglia verificato da direzione');
 
-    SELECT on_hand_qty INTO v_cnt FROM public.inventory_balances WHERE tenant_id = v_t1 AND location_id = v_store1 AND variant_id = v_var1;
+    SELECT on_hand_qty INTO v_cnt FROM vesto.inventory_balances WHERE tenant_id = v_t1 AND location_id = v_store1 AND variant_id = v_var1;
     IF v_cnt <> 0 THEN
         RAISE EXCEPTION 'STOCK REVERSAL FAILURE: expected balance 0 after void, got %', v_cnt;
     END IF;
 
     -- Test Anti-Rollback clock_tampered (report clock 2 hours in the past)
-    v_touch := public.rpc_validate_device_clock_and_touch(v_t1, v_dev_cassa, now() - interval '2 hours');
+    v_touch := vesto.rpc_validate_device_clock_and_touch(v_t1, v_dev_cassa, now() - interval '2 hours');
     IF (v_touch ->> 'device_status') <> 'clock_tampered' OR (v_touch ->> 'allowed')::boolean <> false THEN
         RAISE EXCEPTION 'CLOCK TAMPER FAILURE: expected clock_tampered, got %', v_touch;
     END IF;
 
     -- Once clock_tampered, device MUST see 0 catalog rows under RLS!
     PERFORM set_config('request.headers', jsonb_build_object('x-vesto-device-id', v_dev_cassa)::text, true);
-    SELECT COUNT(*) INTO v_cnt FROM public.product_variants;
+    SELECT COUNT(*) INTO v_cnt FROM vesto.product_variants;
     IF v_cnt <> 0 THEN
         RAISE EXCEPTION 'DEVICE LOCKOUT FAILURE: clock_tampered device read % variants', v_cnt;
     END IF;
@@ -173,7 +174,7 @@ BEGIN
     PERFORM set_config('request.jwt.claims', jsonb_build_object('app_metadata', jsonb_build_object('active_tenant_id', v_t2))::text, true);
     PERFORM set_config('request.headers', '{}', true);
 
-    SELECT COUNT(*) INTO v_cnt FROM public.products;
+    SELECT COUNT(*) INTO v_cnt FROM vesto.products;
     IF v_cnt <> 0 THEN
         RAISE EXCEPTION 'CROSS-TENANT LEAKAGE: Tenant B read % products from Tenant A', v_cnt;
     END IF;
