@@ -12,8 +12,11 @@
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const DEV_KEY_FILE = path.resolve("/home/antigravity/vesto/data/.server-ed25519-keypair.json");
+const MODULE_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(MODULE_DIR, "../../..");
+const DEV_KEY_FILE = path.join(REPO_ROOT, "data/.server-ed25519-keypair.json");
 
 function loadOrCreateServerMasterKeypair() {
   if (process.env.VESTO_LICENSE_SIGNING_PRIVKEY_PEM && process.env.NEXT_PUBLIC_VESTO_LICENSE_VERIFY_PUBKEY_PEM) {

@@ -9,7 +9,8 @@
   },
   "scripts": {
     "audit:atelier-xml": "node scripts/verify-atelier-xml.mjs data/atelier-raw --json data/atelier-reports/vittogroup-xml-audit.json",
-    "test:db-rls": "PGPASSWORD=vesto_app_rls_local psql -h 127.0.0.1 -U vesto_app_rls -d vesto -v ON_ERROR_STOP=1 -f packages/db/tests/verify_rls_and_invariants.sql",
+    "db:migrate": "node scripts/migrate-db.mjs",
+    "test:db-rls": "node scripts/run-db-rls-tests.mjs",
     "seed": "node scripts/seed-live-environment.mjs",
     "start": "node apps/web/server.mjs"
   },

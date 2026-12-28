@@ -20,11 +20,12 @@ import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
 import readline from "node:readline";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 const FILE_CANDIDATES = {
-  prodotti: ["Prodotti.xml", "Prodotti (4).xml"],
-  disponibilita: ["Disponibilita.xml", "Disponibilita (2).xml"],
-  listini: ["Listini.xml", "Listini (1).xml"],
+  prodotti: ["Prodotti.xml"],
+  disponibilita: ["Disponibilita.xml"],
+  listini: ["Listini.xml"],
   riferimenti: ["Riferimenti.xml"],
   clienti: ["Clienti.xml"],
 };
@@ -437,7 +438,11 @@ export async function auditAtelierDirectory(targetDir) {
   return report;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+const isMain =
+  process.argv[1] &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isMain) {
   const args = process.argv.slice(2);
   if (args.length === 0 || args.includes("--help") || args.includes("-h")) {
     console.log("Uso: node scripts/verify-atelier-xml.mjs <cartella-xml> [--json report.json]");

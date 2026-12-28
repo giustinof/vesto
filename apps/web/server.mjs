@@ -18,6 +18,7 @@ import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
 import crypto from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { WebSocketServer } from "ws";
 
 import { withRlsTransaction } from "../../packages/db/index.mjs";
@@ -42,7 +43,8 @@ import {
 import { executeSelectiveDrestigeSync } from "../../packages/domains/commerce-sync/index.mjs";
 
 const PORT = Number(process.env.PORT || 3400);
-const ROOT_DIR = path.resolve("/home/antigravity/vesto");
+const APP_DIR = path.dirname(fileURLToPath(import.meta.url));
+const ROOT_DIR = path.resolve(APP_DIR, "../..");
 const MANIFEST_PATH = path.join(ROOT_DIR, "data/live-environment-manifest.json");
 const AUDIT_REPORT_PATH = path.join(ROOT_DIR, "data/atelier-reports/vittogroup-xml-audit.json");
 const SQLITE_DIR = path.join(ROOT_DIR, "data/sqlite-nodes");

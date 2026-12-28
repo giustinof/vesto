@@ -18,6 +18,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { withRlsTransaction, rlsPool } from "../packages/db/index.mjs";
 import {
   generateDeviceAsymmetricKeypair,
@@ -27,7 +28,9 @@ import { recordDeviceHeartbeat } from "../packages/domains/remote-support/index.
 import { executeSelectiveDrestigeSync } from "../packages/domains/commerce-sync/index.mjs";
 import { runOneShotAtelierCutover } from "../packages/domains/one-shot-atelier-import/index.mjs";
 
-const SEED_MANIFEST_PATH = path.resolve("/home/antigravity/vesto/data/live-environment-manifest.json");
+const SCRIPT_DIR = path.dirname(fileURLToPath(import.meta.url));
+const REPO_ROOT = path.resolve(SCRIPT_DIR, "..");
+const SEED_MANIFEST_PATH = path.join(REPO_ROOT, "data/live-environment-manifest.json");
 
 export const DEMO_ACTORS = {
   vittogroupOwnerId: "a1000000-0000-4000-8000-000000000001",
@@ -224,7 +227,7 @@ async function main() {
       tenantId: vgTenantId,
       deviceId: vgSetup.gestioneDeviceId,
     },
-    xmlDir: "/home/antigravity/vesto/data/atelier-raw",
+    xmlDir: path.join(REPO_ROOT, "data/atelier-raw"),
     maxActiveArticlesToCommit: 500,
     maxCustomersToCommit: 350,
   });
