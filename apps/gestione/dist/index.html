@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vesto Gestione — Tauri v2 Desktop Backoffice</title>
+  <link rel="icon" type="image/png" href="/brand/vesto-mark.png" />
+  <link rel="stylesheet" href="/vesto.css" />
+  <style>
+    body.standalone-gestione .app-tabs { display: none !important; }
+    .desktop-status-footer {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background-color: var(--vesto-navy-900);
+      color: #D2DCF6;
+      border-top: 1px solid var(--vesto-cobalt-700);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 14px;
+      font-size: 11px;
+      font-weight: 600;
+      z-index: 50;
+    }
+    .workspace-shell { padding-bottom: 32px; }
+  </style>
+</head>
+<body class="standalone-gestione" data-fixed-app="gestione">
+  <header class="suite-bar">
+    <div class="brand-cluster">
+      <div class="brand-mark-box"><img src="/brand/vesto-mark.png" alt="Vesto" /></div>
+      <div>
+        <div class="brand-title">VESTO GESTIONE</div>
+        <div class="brand-sub">Desktop Backoffice · Tauri v2 (Win / macOS / Linux)</div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a class="btn btn-sm" href="/">Launchpad</a>
+      <a class="btn btn-sm btn-primary" href="/cassa" target="_blank">Apri Postazione Cassa</a>
+      <a class="btn btn-sm" href="/palmare" target="_blank">Apri Palmare</a>
+    </div>
+
+    <div class="tenant-context-bar">
+      <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#A8BEEF;">Utente / Tenant RLS:</span>
+      <select id="rlsContextSelect" class="select-sharp" style="max-width:310px;"></select>
+    </div>
+  </header>
+
+  <div id="activeSupportBanner" class="support-banner" style="display:none;">
+    <div>
+      <span>ASSISTENZA REMOTA OPT-IN ATTIVA — Scope: <strong id="supScopeLabel"></strong> | Scadenza automatica: <strong id="supExpiresLabel" class="num"></strong></span>
+    </div>
+    <button class="btn btn-navy btn-sm" id="btnKillSupport">TERMINA SESSIONE ORA (KILL-SWITCH)</button>
+  </div>
+
+  <div id="appRoot"></div>
+
+  <footer class="desktop-status-footer">
+    <div>MOTORE: TAURI v2 + SUPABASE CLOUD (SCHEMA ISOLATO <code>vesto</code> · FORCE RLS) · KEYCHAIN LEASE ED25519</div>
+    <div class="num">ZEBRA ZPL SPOOLER: READY · PGVECTOR HNSW: ONLINE</div>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

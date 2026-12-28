@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vesto Cassa — Postazione Punto Vendita (Non Fiscale)</title>
+  <link rel="icon" type="image/png" href="/brand/vesto-mark.png" />
+  <link rel="stylesheet" href="/vesto.css" />
+  <style>
+    body.standalone-cassa .app-tabs { display: none !important; }
+    .cassa-shortcut-bar {
+      background-color: #182359;
+      color: #FFFFFF;
+      padding: 6px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      border-bottom: 1px solid var(--vesto-navy-900);
+    }
+    .kbd-chip {
+      background-color: var(--vesto-navy-900);
+      border: 1px solid var(--vesto-azure-500);
+      padding: 1px 6px;
+      border-radius: 2px;
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+  </style>
+</head>
+<body class="standalone-cassa" data-fixed-app="cassa">
+  <header class="suite-bar">
+    <div class="brand-cluster">
+      <div class="brand-mark-box"><img src="/brand/vesto-mark.png" alt="Vesto" /></div>
+      <div>
+        <div class="brand-title">VESTO CASSA</div>
+        <div class="brand-sub">Terminale Punto Vendita NON Fiscale · SQLite Offline + Pairing WS</div>
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:8px;">
+      <a class="btn btn-sm" href="/">Launchpad</a>
+      <a class="btn btn-sm btn-primary" href="/palmare" target="_blank">Accoppia Vesto Palmare (WS)</a>
+      <a class="btn btn-sm" href="/gestione" target="_blank">Vesto Gestione (Per Annulli)</a>
+    </div>
+
+    <div class="tenant-context-bar">
+      <span style="font-size:11px;font-weight:700;text-transform:uppercase;color:#A8BEEF;">Operatore Cassa:</span>
+      <select id="rlsContextSelect" class="select-sharp" style="max-width:300px;"></select>
+    </div>
+  </header>
+
+  <div class="cassa-shortcut-bar">
+    <div>
+      <span><span class="kbd-chip">F2</span> Modalità Vendita</span>
+      <span style="margin-left:14px;"><span class="kbd-chip">F6</span> Modalità Reso (Testata Magenta)</span>
+      <span style="margin-left:14px;"><span class="kbd-chip">F12</span> Conferma &amp; Scarica Giacenza</span>
+    </div>
+    <div>NESSUNA EMISSIONE SCONTRINO FISCALE · NESSUN COLLEGAMENTO AdE · ANNULLI RISERVATI A GESTIONE</div>
+  </div>
+
+  <div id="activeSupportBanner" class="support-banner" style="display:none;">
+    <div>
+      <span>ASSISTENZA REMOTA OPT-IN ATTIVA — Scope: <strong id="supScopeLabel"></strong> | Scadenza: <strong id="supExpiresLabel" class="num"></strong></span>
+    </div>
+    <button class="btn btn-navy btn-sm" id="btnKillSupport">TERMINA ORA</button>
+  </div>
+
+  <div id="appRoot"></div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
